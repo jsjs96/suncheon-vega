@@ -1,9 +1,9 @@
-/* VEGA 서비스 워커: 오프라인 캐시(최신 화면 우선). 푸시 알림 기능은 제거되었습니다.
+/* VEGA 서비스 워커: 오프라인 캐시(최신 화면 우선) + 투표 알림(푸시) 받기.
    [개선] 파일을 고쳐 올릴 때마다 아래 CACHE 숫자를 하나 올려 주세요 (예: vega-v6) → 설치 앱도 바로 새 버전으로 바뀝니다.
    [개선] 인터넷이 느릴 때 4초 넘게 응답이 없으면 저장된 화면을 먼저 보여 주고, 새 파일은 뒤에서 받아 둡니다. */
-const CACHE = 'vega-v35';
+const CACHE = 'vega-v36';
 /* [수정] index.html의 ?v= 숫자와 같게 맞춰 주세요 (예전 디자인 파일이 남아 화면이 깨지는 문제 방지) */
-const V = '35';
+const V = '36';
 const PRECACHE = ['./', 'vega-theme.css?v=' + V, 'vega-tw.css?v=' + V, 'vega-extras.js?v=' + V, 'vega-more.js?v=' + V, 'icon-192.png', 'logo-w.png', 'logo-mark-w.png'];
 const SLOW_MS = 4000;
 
@@ -15,9 +15,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))
-      /* 이전 버전에서 켜 둔 푸시 구독 해제 */
-      .then(() => (self.registration.pushManager ? self.registration.pushManager.getSubscription().then(s => s && s.unsubscribe()).catch(() => {}) : null))
-      .then(() => self.clients.claim())
+      .then(() => self.clients.claim())   /* [수정] 알림 구독은 유지 (예전처럼 업데이트 때 해제하지 않음) */
   );
 });
 
@@ -42,5 +40,30 @@ self.addEventListener('fetch', e => {
     network
       .then(res => { clearTimeout(timer); finish(res); })
       .catch(() => { clearTimeout(timer); fromCache().then(m => finish(m || Response.error())); });
+  }));
+});
+
+/* ---------- [추가] 투표 알림 (Firebase Cloud Messaging → 웹 푸시) ---------- */
+self.addEventListener('push', e => {
+  let d = {};
+  try { const j = e.data ? e.data.json() : {}; d = j.data || j.notification || j; }
+  catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  const title = d.title || '순천 VEGA';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '정기운동 투표를 확인해 주세요.',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: d.tag || 'vega-vote',
+    renotify: true,
+    data: { url: d.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if (c.url.startsWith(self.registration.scope) && 'focus' in c) { c.navigate && c.url !== url ? c.navigate(url).catch(() => {}) : null; return c.focus(); } }
+    return self.clients.openWindow(url);
   }));
 });

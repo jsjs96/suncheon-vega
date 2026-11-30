@@ -99,6 +99,7 @@ function myCard() {
     <p class="text-[13px] font-bold mt-4 mb-1.5">글자 크기</p>
     <div class="v2-seg" role="group" aria-label="글자 크기">${FONT_LEVELS.map(([v, label], i) => `<button onclick="vmFont(${v})" aria-pressed="${curFont() === v}" class="${curFont() === v ? 'is-on' : ''}" style="font-size:${13 + i * 2}px">${label}</button>`).join('')}</div>
     <label class="flex justify-between items-center mt-3 text-[13px] font-bold" style="min-height:44px">다크 모드<input type="checkbox" ${isDark() ? 'checked' : ''} onchange="vmDark()" style="width:22px;height:22px;accent-color:#D91920"></label>
+    ${vxPushRowHTML()}
   </section>`;
 }
 
@@ -508,3 +509,102 @@ function vxMaybeOnboard() {
   vxObStep = 0; vxObRender();
 }
 window.addEventListener('vega:render', () => setTimeout(vxMaybeOnboard, 400));
+
+
+/* =====================================================================
+   [추가] 투표 알림 (푸시)
+   - 회원이 '투표 알림'을 켜면 이 기기의 알림 주소(토큰)를 Firestore pushTokens 에 저장
+   - 실제 발송은 GitHub Actions(.github/workflows/vote-reminder.yml)가 정해진 시간에 미투표자에게만
+   ===================================================================== */
+/* ▼ Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서 → '키 쌍 생성'으로 만든 공개 키를 따옴표 안에 붙여 넣기 */
+const VAPID_KEY = 'BB0rAc_8Ta_GGuBma3T9JmxeeA1pR1-A7ZNAf-HDhmPRo6Ip7M0RQdz6dqsOuRjGxlO9n1f4TxNRW0e5IBGUgxc';
+const FB_VER = '10.9.0';
+let vxPushBusy = false;
+const vxPushOn = () => { try { return localStorage.getItem('vxPush') === '1'; } catch (e) { return false; } };
+function vxPushState() {
+  if (!VAPID_KEY) return { ok: false, why: '운영진이 알림 설정을 마치면 켤 수 있어요.' };
+  if (!('serviceWorker' in navigator) || !('Notification' in window)) return { ok: false, why: '이 브라우저는 알림을 받을 수 없어요.' };
+  if (!('PushManager' in window)) return { ok: false, why: vxIsIOS() ? '아이폰은 사파리에서 홈 화면에 추가한 앱에서 켤 수 있어요.' : '이 브라우저는 알림을 받을 수 없어요.' };
+  if (Notification.permission === 'denied') return { ok: false, why: '알림이 차단돼 있어요. 휴대폰 설정 → 앱(또는 브라우저) → 알림에서 허용해 주세요.' };
+  return { ok: true };
+}
+function vxPushRowHTML() {
+  const st = vxPushState(), on = st.ok && vxPushOn() && Notification.permission === 'granted';
+  return `<div style="border-top:1px solid var(--vg-line);margin-top:8px;padding-top:6px">
+    <label class="flex justify-between items-center text-[13px] font-bold" style="min-height:44px">투표 알림 받기
+      <input type="checkbox" ${on ? 'checked' : ''} ${st.ok && !vxPushBusy ? '' : 'disabled'} onchange="vxPushToggle(this.checked)" style="width:22px;height:22px;accent-color:#D91920"></label>
+    <p class="text-xs v2-mut m-0">${st.ok ? '정기운동 날 오후 3시에 아직 투표하지 않았으면 알려 드려요. 투표했으면 알림이 오지 않아요.' : st.why}</p>
+  </div>`;
+}
+async function vxPushLibs() {
+  const [appM, msgM, fsM] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging.js`),
+    import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`)
+  ]);
+  if (!(await msgM.isSupported())) throw new Error('UNSUPPORTED');
+  return { messaging: msgM.getMessaging(appM.getApp()), msgM, fsM };
+}
+async function vxPushSave(silent) {
+  const V = window.__vega, u = V && V.user();
+  if (!u) return;
+  const { messaging, msgM, fsM } = await vxPushLibs();
+  const reg = await navigator.serviceWorker.ready;
+  const token = await msgM.getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  if (!token) throw new Error('NO_TOKEN');
+  await fsM.setDoc(fsM.doc(V.db, 'pushTokens', token), {
+    token, name: u.name, role: u.role,
+    standalone: vxStandalone(), ios: vxIsIOS(),
+    updatedAt: V.getTodayString()
+  });
+  try { localStorage.setItem('vxPush', '1'); localStorage.setItem('vxPushToken', token); } catch (e) {}
+  if (!silent && V.showToast) V.showToast('투표 알림을 켰어요');
+}
+window.vxPushToggle = async (want) => {
+  const V = window.__vega;
+  if (vxPushBusy) return;
+  vxPushBusy = true;
+  try {
+    if (want) {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { try { localStorage.removeItem('vxPush'); } catch (e) {} if (V && V.showToast) V.showToast('알림을 허용해야 받을 수 있어요'); }
+      else await vxPushSave(false);
+    } else {
+      try { localStorage.removeItem('vxPush'); } catch (e) {}
+      const old = (() => { try { return localStorage.getItem('vxPushToken'); } catch (e) { return null; } })();
+      try { const { messaging, msgM, fsM } = await vxPushLibs(); await msgM.deleteToken(messaging).catch(() => {}); if (old) await fsM.deleteDoc(fsM.doc(V.db, 'pushTokens', old)); } catch (e) {}
+      try { localStorage.removeItem('vxPushToken'); } catch (e) {}
+      if (V && V.showToast) V.showToast('투표 알림을 껐어요');
+    }
+  } catch (e) {
+    console.error(e);
+    try { localStorage.removeItem('vxPush'); } catch (er) {}
+    alert(e && e.message === 'UNSUPPORTED' ? '이 브라우저에서는 알림을 받을 수 없어요.' : '알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+  } finally {
+    vxPushBusy = false;
+    if (V && V.refresh) V.refresh();
+  }
+};
+/* 앱을 열 때마다 알림 주소를 새로 확인해 저장 (주소가 바뀌거나 다른 회원으로 로그인한 경우 대비) */
+let vxPushChecked = '';
+window.addEventListener('vega:render', () => {
+  const V = window.__vega, u = V && V.user();
+  if (!u || !vxPushOn() || !VAPID_KEY || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (vxPushChecked === u.name) return;
+  vxPushChecked = u.name;
+  setTimeout(() => vxPushSave(true).catch(e => console.warn('push refresh', e)), 3000);
+});
+/* 로그아웃하면 이 기기의 알림도 끔 (다른 사람 이름으로 알림이 가지 않게) */
+(() => {
+  const orig = window.handleLogout;
+  if (typeof orig !== 'function') return;
+  window.handleLogout = (...a) => {
+    if (vxPushOn()) {
+      const old = (() => { try { return localStorage.getItem('vxPushToken'); } catch (e) { return null; } })();
+      try { localStorage.removeItem('vxPush'); localStorage.removeItem('vxPushToken'); } catch (e) {}
+      if (old && window.__vega) import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`).then(fsM => fsM.deleteDoc(fsM.doc(window.__vega.db, 'pushTokens', old))).catch(() => {});
+      vxPushChecked = '';
+    }
+    return orig(...a);
+  };
+})();
