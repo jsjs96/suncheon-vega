@@ -3,14 +3,8 @@
 import { collection, onSnapshot, doc, setDoc, addDoc, deleteDoc, updateDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 const V = window.__vega, db = V.db, sampleData = V.sampleData;
 const { showToast, sortMembers, isEventPast, getTodayString } = V;
-/* 푸시 알림 기능은 제거되었습니다. 이전에 알림을 켜 둔 기기에 남은 토큰/구독은 한 번 정리합니다. */
-(function cleanupOldPush() {
-  try {
-    const t = localStorage.getItem('vxPushToken');
-    if (t) deleteDoc(doc(db, 'fcmTokens', t)).catch(() => {});
-    ['vxPush', 'vxPushToken', 'vxPushAt', 'vxPushOff', 'vxPushHide'].forEach((k) => localStorage.removeItem(k));
-  } catch (e) {}
-})();
+/* 예전 푸시 기능이 남긴 값만 정리 (지금의 투표 알림 설정 vxPush·vxPushToken 은 건드리지 않음) */
+try { ['vxPushAt', 'vxPushOff', 'vxPushHide'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 /* ============================ 블록 시작 ============================ */
 sampleData.lineups = [];
 
@@ -1141,16 +1135,19 @@ function reportStatus(force) {
   data[standalone ? 'standaloneAt' : 'browserAt'] = serverTimestamp();
   setDoc(doc(db, 'appStatus', u.name), data, { merge: true }).catch(() => {});
 }
-let stUnsub = null, stKey = null;
-sampleData.appStatus = {};
+let stUnsub = null, stKey = null, ptUnsub = null;
+sampleData.appStatus = {}; sampleData.pushOn = {};
 function bindStatus() {
-  const u = U(), key = u && u.role === 'admin' ? u.name : '';
+  const u = U(), key = u && u.role === 'admin' && V.tab() === 'admin' ? u.name : '';   /* [읽기 절약] 관리자 페이지를 연 동안만 */
   if (key === stKey) return;
   stKey = key;
   if (stUnsub) { stUnsub(); stUnsub = null; }
-  sampleData.appStatus = {};
+  if (ptUnsub) { ptUnsub(); ptUnsub = null; }
+  sampleData.appStatus = {}; sampleData.pushOn = {};
   if (!key) return;
   stUnsub = onSnapshot(collection(db, 'appStatus'), (s) => { const o = {}; s.docs.forEach((d) => { o[d.id] = d.data(); }); sampleData.appStatus = o; paint(); });
+  /* 투표 알림을 켠 기기(pushTokens) — 이름별 기기 수 */
+  ptUnsub = onSnapshot(collection(db, 'pushTokens'), (s) => { const o = {}; s.docs.forEach((d) => { const n = d.data().name; if (n) o[n] = (o[n] || 0) + 1; }); sampleData.pushOn = o; paint(); }, () => {});
 }
 const tsMs = (t) => (t && (t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : 0)) || 0;
 const agoText = (t) => { const ms = tsMs(t); if (!ms) return '-'; const d = Math.floor((Date.now() - ms) / 86400000); return d <= 0 ? '오늘' : d + '일 전'; };
@@ -1161,38 +1158,45 @@ function statusRows() {
     const inst = s && s.standaloneAt ? 'app' : s && s.browserAt ? 'web' : 'none';
     const rest = m.role === 'rest';
     const stale = s && tsMs(s.lastSeen) && Date.now() - tsMs(s.lastSeen) > 14 * 86400000;
-    return { name: m.name, rest, s, inst, stale, problem: !rest && inst !== 'app' };
+    const push = (sampleData.pushOn || {})[m.name] || 0;
+    const coach = m.role === 'coach';
+    return { name: m.name, rest, coach, s, inst, stale, push, noPush: !rest && !coach && !push, problem: !rest && (inst !== 'app' || (!coach && !push)) };
   });
 }
 function statusCardHTML() {
   const rows = statusRows(), active = rows.filter((r) => !r.rest);
   const appN = active.filter((r) => r.inst === 'app').length, webN = active.filter((r) => r.inst === 'web').length;
+  const pushPool = active.filter((r) => !r.coach), pushN = pushPool.filter((r) => r.push).length;
+  const pushLabel = (r) => r.rest || r.coach ? '<span class="text-gray-300 w-12 text-center">-</span>' : r.push ? '<span class="text-emerald-700 w-12 text-center">🔔 켬</span>' : '<span class="text-rose-600 w-12 text-center">🔕 꺼짐</span>';
   const instLabel = { app: '<span class="text-emerald-700">📲 설치 앱</span>', web: '<span class="text-amber-700">🌐 브라우저만</span>', none: '<span class="text-gray-400">❔ 기록 없음</span>' };
   const plat = { ios: 'iOS', android: '안드로이드', pc: 'PC' };
   const sorted = [...rows].sort((a, b) => (b.problem - a.problem) || a.name.localeCompare(b.name, 'ko'));
   return `<div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
     <h3 class="text-xs sm:text-sm font-black text-gray-900 mb-1 flex items-center gap-1.5"><span>📲</span> 앱 설치 현황</h3>
     <p class="text-[11px] text-gray-400 mb-3 leading-relaxed">회원이 <strong>새 버전으로 앱을 한 번 열어야</strong> 기록돼요. 설치만 하고 열지 않은 경우는 알 수 없어요. (쉼회원은 집계 제외)</p>
-    <div class="grid grid-cols-2 gap-2 mb-3">
-      <div class="bg-gray-50 rounded-xl p-3 text-center"><span class="text-[11px] text-gray-500 block">설치 앱으로 접속</span><span class="text-lg font-black text-indigo-950">${appN} / ${active.length}명</span></div>
-      <div class="bg-gray-50 rounded-xl p-3 text-center"><span class="text-[11px] text-gray-500 block">브라우저로만 접속</span><span class="text-lg font-black text-indigo-950">${webN} / ${active.length}명</span></div>
+    <div class="grid grid-cols-3 gap-2 mb-3">
+      <div class="bg-gray-50 rounded-xl p-2.5 text-center"><span class="text-[11px] text-gray-500 block">설치 앱</span><span class="text-base sm:text-lg font-black text-indigo-950">${appN}<small class="text-[11px] text-gray-400 font-bold"> / ${active.length}</small></span></div>
+      <div class="bg-gray-50 rounded-xl p-2.5 text-center"><span class="text-[11px] text-gray-500 block">브라우저만</span><span class="text-base sm:text-lg font-black text-indigo-950">${webN}<small class="text-[11px] text-gray-400 font-bold"> / ${active.length}</small></span></div>
+      <div class="bg-gray-50 rounded-xl p-2.5 text-center"><span class="text-[11px] text-gray-500 block">투표 알림 켬</span><span class="text-base sm:text-lg font-black text-indigo-950">${pushN}<small class="text-[11px] text-gray-400 font-bold"> / ${pushPool.length}</small></span></div>
     </div>
     <div class="space-y-1.5 max-h-96 overflow-y-auto">
       ${sorted.map((r) => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs ${r.problem ? 'bg-rose-50' : 'bg-gray-50'} ${r.rest ? 'opacity-50' : ''}">
         <span class="font-bold text-gray-900 min-w-0 truncate">${lnEsc(r.name)}${r.rest ? ' <span class="text-[10px] text-gray-400">쉼</span>' : ''}</span>
-        <span class="flex items-center gap-2 shrink-0 text-[11px]">${instLabel[r.inst]}<span class="text-gray-400 w-14 text-right">${r.s ? agoText(r.s.lastSeen) : '-'}${r.stale ? ' ⚠️' : ''}</span></span>
+        <span class="flex items-center gap-2 shrink-0 text-[11px]">${instLabel[r.inst]}${pushLabel(r)}<span class="text-gray-400 w-14 text-right">${r.s ? agoText(r.s.lastSeen) : '-'}${r.stale ? ' ⚠️' : ''}</span></span>
       </div>`).join('')}
     </div>
-    <p class="text-[10px] text-gray-400 mt-2">기기 종류는 마지막 접속 기준이에요. ⚠️ 는 14일 넘게 접속하지 않은 회원이에요.</p>
+    <p class="text-[10px] text-gray-400 mt-2">기기 종류는 마지막 접속 기준이에요. ⚠️ 는 14일 넘게 접속하지 않은 회원이에요. 🔔 는 투표 알림을 켠 기기가 하나 이상 있는 회원이에요(코치·쉼회원은 대상 아님).</p>
     <button onclick="window.vxCopyStatusGuide()" class="w-full mt-3 bg-indigo-950 text-white text-xs font-bold py-2.5 rounded-xl">📋 안내가 필요한 분 문구 복사 (단톡방용)</button>
   </div>`;
 }
 window.vxCopyStatusGuide = async () => {
   const rows = statusRows().filter((r) => !r.rest);
   const needInstall = rows.filter((r) => r.inst !== 'app').map((r) => r.name);
-  if (!needInstall.length) return alert('안내가 필요한 분이 없어요. 모두 설치 앱으로 접속했어요 🎉');
-  const text = '[순천 VEGA 앱 안내]\n📲 앱 설치 후 새 앱으로 접속이 필요한 분:\n' + needInstall.join(', ') + '\n\n' +
-    '주소: https://jsjs96.github.io/suncheon-vega/\n홈 화면에 추가 → 설치한 앱을 열어 로그인';
+  const needPush = rows.filter((r) => r.noPush && r.inst === 'app').map((r) => r.name);
+  if (!needInstall.length && !needPush.length) return alert('안내가 필요한 분이 없어요. 모두 설치 앱으로 접속했고 투표 알림도 켰어요 🎉');
+  let text = '[순천 VEGA 앱 안내]\n';
+  if (needInstall.length) text += '📲 앱 설치 후 새 앱으로 접속이 필요한 분:\n' + needInstall.join(', ') + '\n주소: https://jsjs96.github.io/suncheon-vega/\n홈 화면에 추가 → 설치한 앱을 열어 로그인\n';
+  if (needPush.length) text += (needInstall.length ? '\n' : '') + '🔔 투표 알림을 켜 주세요:\n' + needPush.join(', ') + '\n앱 → 나의 정보 → 투표 알림 받기 켜기\n';
   try { await navigator.clipboard.writeText(text); showToast('안내 문구를 복사했어요. 단톡방에 붙여넣으세요', 3500); }
   catch (e) { prompt('아래 문구를 복사해 주세요', text); }
 };
@@ -1227,6 +1231,7 @@ function inject() {
 function paint() { if (V.tab() === 'coach') renderCoach(document.getElementById('app')); else inject(); }
 function syncNav() {
   bindJournals();
+  bindLineups();
   bindStatus();
   reportStatus(false);
   const nav = document.querySelector('nav');
@@ -1242,7 +1247,16 @@ window.switchTab = (tab, cat) => { _switch(tab, cat); if (tab === 'coach') rende
 const _detail = window.openEventDetail;
 window.openEventDetail = (id) => { _detail(id); window.injectLineupButtons(sampleData.events.find(e => String(e.id) === String(id))); };
 
-onSnapshot(query(collection(db, 'lineups'), where('date', '>=', agoStr(365))), (s) => { sampleData.lineups = s.docs.map(d => ({ id: d.id, ...d.data() })); V.refresh(); paint(); });
+/* [읽기 절약] 엔트리: 운영진·코치는 1년치(지난 엔트리 불러오기용), 그 외는 최근 1주 + 앞으로만 */
+let luUnsub = null, luKey = null;
+function bindLineups() {
+  const u = U(), staff = !!(u && (u.role === 'admin' || u.role === 'coach')), key = staff ? 'staff' : 'member';
+  if (key === luKey) return;
+  luKey = key;
+  if (luUnsub) luUnsub();
+  luUnsub = onSnapshot(query(collection(db, 'lineups'), where('date', '>=', agoStr(staff ? 365 : 7))), (s) => { sampleData.lineups = s.docs.map(d => ({ id: d.id, ...d.data() })); V.refresh(); paint(); });
+}
+bindLineups();
 /* 일지: 일반회원은 내 일지만, 코치는 내 일지 + 공유된 일지만 불러옵니다 (읽기 절약 + 개인정보 보호) */
 let jUnsubs = [], jKey = null;
 function bindJournals() {

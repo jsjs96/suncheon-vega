@@ -119,9 +119,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Black+Han+Sans&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="vega-theme.css?v=36">
+  <link rel="stylesheet" href="vega-theme.css?v=37">
   <!-- Tailwind 빌드 결과 (기존 CDN과 같은 v3.4.17, 같은 위치=head 맨 끝). 새 클래스를 쓰면 다시 빌드해야 합니다 -->
-  <link rel="stylesheet" href="vega-tw.css?v=36">
+  <link rel="stylesheet" href="vega-tw.css?v=37">
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-900 pb-24 md:pb-8">
 
@@ -149,7 +149,7 @@
       <svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-4 4-6 7.5-6s6.6 2 7.5 6"/></svg> 나의 정보
     </button>
     <button onclick="switchTab('admin')" id="nav-admin" class="flex flex-col items-center text-[10px] sm:text-xs font-bold text-gray-400 hover:text-indigo-900">
-      <svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6L12 3.5Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg> 운영진
+      <svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6L12 3.5Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg> 관리자
     </button>
   </nav>
 
@@ -807,7 +807,7 @@
       const ok = confirm(
         `오늘(${evt.date}) ${evt.title}을(를) 종료하시겠습니까?\n\n` +
         `참가 ${attended}명 기준으로 출석률·순위·연속 출석에 바로 반영되고, 오늘 운동은 '다가오는 일정'에서 빠집니다.\n` +
-        `(실제 출석과 다르면 먼저 운영진 탭의 '정기운동 참가 명단 수동 수정'에서 고쳐 주세요)`
+        `(실제 출석과 다르면 먼저 관리자 페이지 → 정기운동의 '참가 명단 수동 수정'에서 고쳐 주세요)`
       );
       if (!ok) return;
 
@@ -1576,18 +1576,18 @@
     });
 
     /* ==================== 데이터 읽기 최소화: 1년 보관 · 더보기 · 사용자별 범위 ==================== */
-    const RETENTION_DAYS = 365, BACKUP_WARN_DAYS = 7, POST_PAGE = 40;
+    const RETENTION_DAYS = 365, BACKUP_WARN_DAYS = 7, POST_PAGE = 40, POST_FIRST = 15;   /* [읽기 절약] 처음엔 15개, 게시판을 열면 40개 */
     const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dateAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
     const cutoffDate = () => dateAgo(RETENTION_DAYS);
     const mapDocs = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
     /* 게시글: 최근 1년 중 최신 N개 + 더보기, 영상게시판은 기간 제한 없이 전부 */
-    let postLimit = POST_PAGE, postsHasMore = false, unsubPosts = null;
-    const postParts = { live: [], video: [] };
+    let postLimit = POST_FIRST, postsHasMore = false, unsubPosts = null;
+    const postParts = { live: [], video: [], mine: [] };
     function rebuildPosts() {
       const m = new Map();
-      [...postParts.live, ...postParts.video].forEach(p => m.set(p.id, p));
+      [...postParts.mine, ...postParts.video, ...postParts.live].forEach(p => m.set(p.id, p));
       sampleData.boardPosts = [...m.values()];
       refreshCurrentTab();
     }
@@ -1600,6 +1600,24 @@
       });
     }
     window.loadMorePosts = () => { postLimit += POST_PAGE; bindPosts(); };
+    /* [읽기 절약] 영상게시판 글은 게시판 탭을 처음 열 때 불러옴 */
+    let videosBound = false;
+    /* 내가 쓴 글은 개수 제한 없이 (나의 정보 · 칭호 계산용) */
+    let unsubMyPosts = null, myPostsKey = '';
+    function bindMyPosts() {
+      const k = currentUser ? currentUser.name : '';
+      if (k === myPostsKey) return;
+      myPostsKey = k;
+      if (unsubMyPosts) { unsubMyPosts(); unsubMyPosts = null; }
+      postParts.mine = [];
+      if (!k) { rebuildPosts(); return; }
+      unsubMyPosts = onSnapshot(query(collection(db, "posts"), where("author", "==", k)), (s) => { postParts.mine = mapDocs(s).filter(p => (p.date || '') >= cutoffDate() || p.category === '영상게시판'); rebuildPosts(); });
+    }
+    function bindVideos() {
+      if (videosBound) return;
+      videosBound = true;
+      onSnapshot(query(collection(db, "posts"), where("category", "==", "영상게시판")), (s) => { postParts.video = mapDocs(s); rebuildPosts(); });
+    }
 
     /* 댓글: 열어 본 게시글의 댓글 + 내가 쓴 댓글만 */
     const commentParts = { post: [], mine: [] };
@@ -1632,6 +1650,7 @@
     /* 로그인한 사용자에 따라 달라지는 데이터(건의사항): 운영진=최근 1년 전체, 일반회원=내 것만 */
     let unsubUser = [], lastUserKey = null;
     function syncUserListeners() {
+      bindMyPosts();
       const key = currentUser ? currentUser.name + '|' + currentUser.role : '';
       if (key === lastUserKey) return;
       lastUserKey = key;
@@ -1642,9 +1661,14 @@
       unsubUser.push(onSnapshot(q, (s) => { sampleData.suggestions = mapDocs(s); refreshCurrentTab(); }));
     }
 
+    const MEM_KEY = 'vxMem1', MEM_TTL = 864e5;
+    /* 회원 정보를 고친 뒤 꼭 호출: 다른 기기들이 명단을 새로 받도록 표시를 바꿈 */
+    const bumpMembers = () => setDoc(doc(db, "meta", "members"), { v: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }).catch(() => {});
+    window.__vegaBumpMembers = bumpMembers;
     function setupFirestoreListeners() {
-      onSnapshot(collection(db, "members"), (snapshot) => {
-        sampleData.members = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      /* [읽기 절약] 회원 명단: 휴대폰에 저장해 두고, 'meta/members' 변경 표시(문서 1개)가 바뀌었을 때만 다시 받음 */
+      const applyMembers = (list) => {
+        sampleData.members = list;
         dataArrived = true;
         if (currentUser) {
           const updatedSelf = sampleData.members.find(m => m.name === currentUser.name);
@@ -1656,13 +1680,38 @@
         }
         syncUserListeners();
         refreshCurrentTab();
+      };
+      let memCache = (() => { try { const c = JSON.parse(localStorage.getItem(MEM_KEY) || 'null'); return c && Array.isArray(c.list) ? c : null; } catch (e) { return null; } })();
+      if (memCache) Promise.resolve().then(() => { if (!memFetching || !dataArrived) applyMembers(memCache.list); });
+      let memFetching = false;
+      onSnapshot(doc(db, "meta", "members"), async (ms) => {
+        const v = ms && ms.exists() ? (ms.data() || {}).v : null;
+        if (memCache && v && memCache.v === v && Date.now() - memCache.at < MEM_TTL) return;
+        if (memFetching) return;
+        memFetching = true;
+        try {
+          const snap = await getDocs(collection(db, "members"));
+          const list = mapDocs(snap);
+          let nv = v;
+          if (!nv) { nv = String(Date.now()); setDoc(doc(db, "meta", "members"), { v: nv }).catch(() => {}); }
+          memCache = { v: nv, at: Date.now(), list };
+          try { localStorage.setItem(MEM_KEY, JSON.stringify(memCache)); } catch (e) {}
+          applyMembers(list);
+        } catch (e) { console.warn('회원 명단 불러오기 실패', e); }
+        finally { memFetching = false; }
+      }, (err) => {
+        /* 'meta' 문서를 못 읽는 환경(보안 규칙 등)이면 예전처럼 명단을 실시간으로 받음 */
+        console.warn('meta/members 사용 불가 → 회원 명단 실시간 모드', err);
+        onSnapshot(collection(db, "members"), (snap) => { const list = mapDocs(snap); try { localStorage.setItem(MEM_KEY, JSON.stringify({ v: 'live', at: Date.now(), list })); } catch (e) {} applyMembers(list); });
       });
 
+      if (currentTab === 'board') postLimit = POST_PAGE;
       bindPosts();
-      onSnapshot(query(collection(db, "posts"), where("category", "==", "영상게시판")), (s) => { postParts.video = mapDocs(s); rebuildPosts(); });
+      if (currentTab === 'board') bindVideos();
 
-      onSnapshot(query(collection(db, "events"), where("date", ">=", cutoffDate())), (snapshot) => {
-        sampleData.events = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      onSnapshot(query(collection(db, "events"), where("date", ">=", recentFrom)), (snapshot) => {
+        histRec.events = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        mergeHistory();
         const regularEvents = sampleData.events.filter(e => e.type === 'regular' && !isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date));
         if (regularEvents.length > 0 && (!selectedHomeDate || !regularEvents.some(e => e.date === selectedHomeDate))) {
           selectedHomeDate = regularEvents[0].date;
@@ -1673,27 +1722,91 @@
         refreshCurrentTab();
       });
 
-      onSnapshot(query(collection(db, "regularVotes"), where(documentId(), ">=", cutoffDate())), (snapshot) => {
-        const votes = {}, guests = {};
-        snapshot.docs.forEach(doc => {
-          const d = doc.data();
-          votes[doc.id] = d.votes || {};
-          guests[doc.id] = Array.isArray(d.guests) ? d.guests : [];
-        });
-        sampleData.regularVotesByDate = votes;
-        sampleData.regularGuestsByDate = guests;
+      onSnapshot(query(collection(db, "regularVotes"), where(documentId(), ">=", recentFrom)), (snapshot) => {
+        const v = histVotes(snapshot);
+        histRec.votes = v.votes; histRec.guests = v.guests;
+        mergeHistory();
         votesReady = true;
         refreshCurrentTab();
       });
 
-      onSnapshot(query(collection(db, "reactions"), where(documentId(), ">=", cutoffDate())), (snapshot) => {
-        const r = {};
-        snapshot.docs.forEach(d => { r[d.id] = d.data().byUser || {}; });
-        reactionsByDate = r;
+      onSnapshot(query(collection(db, "reactions"), where(documentId(), ">=", recentFrom)), (snapshot) => {
+        histRec.reactions = histReacts(snapshot);
+        mergeHistory();
         reactionsReady = true;   /* [수정] 이 값이 켜지지 않아 만족도 팝업이 뜨지 않던 문제 */
         refreshCurrentTab();
       });
+      loadHistory();
     }
+
+    /* ==================== [읽기 절약] 지난 기록 나눠 받기 ====================
+       - 최근 60일 + 앞으로의 일정 · 투표 · 만족도: 실시간
+       - 그보다 오래된 1년치 기록: 기기에 저장해 두고 3일에 한 번만 새로 받음 (출석률 · 연속 출석 · 뱃지 계산용)
+       - 관리자 페이지를 연 동안에는 1년치도 실시간 (지난 기록을 고쳐도 바로 반영) */
+    const HIST_KEY = 'vxHist1', HIST_DAYS = 60, HIST_TTL = 3 * 864e5;
+    const histEmpty = () => ({ events: [], votes: {}, guests: {}, reactions: {} });
+    let histCache = (() => { try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || 'null'); return h && h.v === 1 && h.data ? h : null; } catch (e) { return null; } })();
+    if (histCache && (Date.now() - histCache.at > HIST_TTL || histCache.until < cutoffDate() || histCache.until > dateAgo(HIST_DAYS))) histCache = null;
+    const recentFrom = histCache ? histCache.until : dateAgo(HIST_DAYS);   /* 이 날짜부터는 실시간 */
+    let histOld = histCache ? histCache.data : histEmpty();
+    let histLive = null, histLiveUnsubs = [];
+    const histRec = histEmpty();
+    function histVotes(snap) {
+      const votes = {}, guests = {};
+      snap.docs.forEach(d => { const x = d.data(); votes[d.id] = x.votes || {}; guests[d.id] = Array.isArray(x.guests) ? x.guests : []; });
+      return { votes, guests };
+    }
+    function histReacts(snap) { const r = {}; snap.docs.forEach(d => { r[d.id] = d.data().byUser || {}; }); return r; }
+    function mergeHistory() {
+      const old = histLive || histOld;
+      const ev = new Map();
+      old.events.forEach(e => ev.set(e.id, e));
+      histRec.events.forEach(e => ev.set(e.id, e));
+      sampleData.events = [...ev.values()];
+      sampleData.regularVotesByDate = { ...old.votes, ...histRec.votes };
+      sampleData.regularGuestsByDate = { ...old.guests, ...histRec.guests };
+      reactionsByDate = { ...old.reactions, ...histRec.reactions };
+    }
+    function saveHistory(data) {
+      histOld = data;
+      try { localStorage.setItem(HIST_KEY, JSON.stringify({ v: 1, at: Date.now(), until: recentFrom, data })); } catch (e) {}
+    }
+    const histQueries = () => [
+      query(collection(db, "events"), where("date", ">=", cutoffDate()), where("date", "<", recentFrom)),
+      query(collection(db, "regularVotes"), where(documentId(), ">=", cutoffDate()), where(documentId(), "<", recentFrom)),
+      query(collection(db, "reactions"), where(documentId(), ">=", cutoffDate()), where(documentId(), "<", recentFrom))
+    ];
+    async function loadHistory() {
+      if (histCache) return;   /* 3일 안에 받은 기록이 있으면 그대로 사용 */
+      try {
+        const [e, v, r] = await Promise.all(histQueries().map(q => getDocs(q)));
+        const vv = histVotes(v);
+        saveHistory({ events: mapDocs(e), votes: vv.votes, guests: vv.guests, reactions: histReacts(r) });
+        histCache = true;
+        mergeHistory(); refreshCurrentTab();
+      } catch (err) { console.warn('지난 기록 불러오기 실패', err); }
+    }
+    /* 관리자 페이지에서만 호출: 1년치 기록 실시간 연결/해제 */
+    window.__vegaHistoryLive = (on) => {
+      if (on && histLiveUnsubs.length) return;
+      if (!on) {
+        if (!histLiveUnsubs.length) return;
+        histLiveUnsubs.forEach(f => f()); histLiveUnsubs = []; histLive = null;
+        mergeHistory(); refreshCurrentTab(); return;
+      }
+      const part = histEmpty(), got = [false, false, false];
+      const done = (i) => {
+        got[i] = true;
+        if (!got.every(Boolean)) return;
+        histLive = { events: part.events, votes: part.votes, guests: part.guests, reactions: part.reactions };
+        saveHistory(histLive);
+        mergeHistory(); refreshCurrentTab();
+      };
+      const [qe, qv, qr] = histQueries();
+      histLiveUnsubs.push(onSnapshot(qe, (s) => { part.events = mapDocs(s); done(0); }, () => {}));
+      histLiveUnsubs.push(onSnapshot(qv, (s) => { const x = histVotes(s); part.votes = x.votes; part.guests = x.guests; done(1); }, () => {}));
+      histLiveUnsubs.push(onSnapshot(qr, (s) => { part.reactions = histReacts(s); done(2); }, () => {}));
+    };
 
     /* ---------- 백업 · 정리 (운영진) ---------- */
     window.vxDownload = (name, text, mime) => {
@@ -1943,6 +2056,7 @@
         correctPass = data.password || "0000";
       } else {
         await setDoc(userDocRef, { name: name, role: role, password: "0000" });
+        bumpMembers();
       }
 
       if (pass !== correctPass) {
@@ -1995,6 +2109,7 @@
           role: currentUser.role,
           password: newPass
         }, { merge: true });
+        bumpMembers();
       }
       alert('비밀번호가 성공적으로 변경되었습니다.');
       isMustChangePassword = false;
@@ -2008,7 +2123,7 @@
     window.switchTab = (tabName, categoryName) => {
       /* [PC] 게시판을 떠나면 오른쪽에 붙어 있던 글 창을 닫음, 게시판에 들어오면 첫 글을 자동으로 보여줌 */
       if (isPC() && currentTab === 'board' && tabName !== 'board') window.closePostDetailModal();
-      if (tabName === 'board') pcBoardAutoOpen = true;
+      if (tabName === 'board') { pcBoardAutoOpen = true; bindVideos(); if (postLimit < POST_PAGE) { postLimit = POST_PAGE; bindPosts(); } }
       const prevTab = currentTab;
       const tabChanged = prevTab !== tabName;
       const app = document.getElementById('app');
@@ -4069,7 +4184,7 @@
     const XL_COLS = ['이름', '역할', '배번', '가입일', '비밀번호'];
     const XL_ROLE_IN = { '운영진': 'admin', 'admin': 'admin', '일반회원': 'member', '회원': 'member', '일반': 'member', 'member': 'member', '쉼회원': 'rest', '휴식': 'rest', '쉼': 'rest', 'rest': 'rest', '코치': 'coach', 'coach': 'coach' };
     let xlPending = null;
-    const xlLib = () => import('./vega-xlsx.js?v=36');
+    const xlLib = () => import('./vega-xlsx.js?v=37');
     function xlDate(v) {
       if (v && typeof v === 'object' && 'n' in v) {   /* 엑셀 날짜 숫자 → 2026-08-09 */
         const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v.n) * 86400000);
@@ -4179,6 +4294,7 @@
       let ok = 0, fail = 0;
       for (const a of adds) { try { await setDoc(doc(db, "members", a.name), a); ok++; } catch (e) { console.error(e); fail++; } }
       for (const c of changes) { try { await setDoc(doc(db, "members", c.id), c.data, { merge: true }); ok++; } catch (e) { console.error(e); fail++; } }
+      if (ok) bumpMembers();
       window.xlClose();
       if (fail) alert(`${ok}명 반영했고, ${fail}명은 저장에 실패했어요. 인터넷 연결을 확인하고 다시 올려 주세요.`);
       else showToast(`회원 ${ok}명을 반영했어요`);
@@ -4190,7 +4306,7 @@
       const role = document.getElementById('addMemberRole').value;
       const pass = document.getElementById('addMemberPassword').value.trim();
 
-      await setDoc(doc(db, "members", name), { name, role, password: pass, joinDate: document.getElementById('addMemberJoinDate').value || '', number: (document.getElementById('addMemberNumber').value || '').trim() });
+      await setDoc(doc(db, "members", name), { name, role, password: pass, joinDate: document.getElementById('addMemberJoinDate').value || '', number: (document.getElementById('addMemberNumber').value || '').trim() }); bumpMembers();
       alert('새 회원이 등록되었습니다.');
       window.closeAddMemberModal();
     };
@@ -4212,7 +4328,7 @@
       const name = document.getElementById('editMemberName').value.trim();
       const role = document.getElementById('editMemberRole').value;
 
-      await setDoc(doc(db, "members", id), { name, role, joinDate: document.getElementById('editMemberJoinDate').value || '', number: (document.getElementById('editMemberNumber').value || '').trim() }, { merge: true });
+      await setDoc(doc(db, "members", id), { name, role, joinDate: document.getElementById('editMemberJoinDate').value || '', number: (document.getElementById('editMemberNumber').value || '').trim() }, { merge: true }); bumpMembers();
       alert('회원 정보가 수정되었습니다.');
       window.closeEditMemberModal();
     };
@@ -4228,6 +4344,7 @@
 
       try {
         await setDoc(doc(db, "members", String(docId)), { password: "0000" }, { merge: true });
+        bumpMembers();
         alert(`'${name}' 회원의 비밀번호가 0000으로 초기화되었습니다.\n다음 로그인 시 새 비밀번호로 변경해야 합니다.`);
       } catch (err) {
         console.error(err);
@@ -4238,6 +4355,7 @@
     window.handleDeleteMember = async (id) => {
       if(confirm('이 회원을 삭제하시겠습니까?')) {
         await deleteDoc(doc(db, "members", id));
+        bumpMembers();
         alert('삭제되었습니다.');
       }
     };
@@ -4329,10 +4447,11 @@
       tab: () => currentTab,
       refresh: refreshCurrentTab,
       esc: escH, badges: getMemberBadges, rank: getAttendanceRanking, past: getPastRegularEventsAsc,
-      eligible: isEligibleEvent, reactions: () => reactionsByDate
+      eligible: isEligibleEvent, reactions: () => reactionsByDate,
+      pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
-    import('./vega-extras.js?v=36').catch(e => console.error(e)).finally(() => import('./vega-more.js?v=36'));
+    import('./vega-extras.js?v=37').catch(e => console.error(e)).finally(() => import('./vega-more.js?v=37'));
   </script>
   <script>
     /* PWA: 서비스 워커 등록 + 설치 버튼용 이벤트 보관 */
