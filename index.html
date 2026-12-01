@@ -1663,7 +1663,7 @@
 
     const MEM_KEY = 'vxMem1', MEM_TTL = 864e5;
     /* 회원 정보를 고친 뒤 꼭 호출: 다른 기기들이 명단을 새로 받도록 표시를 바꿈 */
-    const bumpMembers = () => setDoc(doc(db, "meta", "members"), { v: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }).catch(() => {});
+    const bumpMembers = () => setDoc(doc(db, "meta", "members"), { v: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, { merge: true }).catch(() => {});
     window.__vegaBumpMembers = bumpMembers;
     function setupFirestoreListeners() {
       /* [읽기 절약] 회원 명단: 휴대폰에 저장해 두고, 'meta/members' 변경 표시(문서 1개)가 바뀌었을 때만 다시 받음 */
@@ -1686,6 +1686,7 @@
       let memFetching = false;
       onSnapshot(doc(db, "meta", "members"), async (ms) => {
         const v = ms && ms.exists() ? (ms.data() || {}).v : null;
+        if (ms && ms.exists() && window.__vegaSeasonCheck) window.__vegaSeasonCheck((ms.data() || {}).seasonReset);
         if (memCache && v && memCache.v === v && Date.now() - memCache.at < MEM_TTL) return;
         if (memFetching) return;
         memFetching = true;
@@ -1693,7 +1694,7 @@
           const snap = await getDocs(collection(db, "members"));
           const list = mapDocs(snap);
           let nv = v;
-          if (!nv) { nv = String(Date.now()); setDoc(doc(db, "meta", "members"), { v: nv }).catch(() => {}); }
+          if (!nv) { nv = String(Date.now()); setDoc(doc(db, "meta", "members"), { v: nv }, { merge: true }).catch(() => {}); }
           memCache = { v: nv, at: Date.now(), list };
           try { localStorage.setItem(MEM_KEY, JSON.stringify(memCache)); } catch (e) {}
           applyMembers(list);
@@ -1767,6 +1768,17 @@
       sampleData.regularGuestsByDate = { ...old.guests, ...histRec.guests };
       reactionsByDate = { ...old.reactions, ...histRec.reactions };
     }
+    function dropHistoryCache() {
+      try { localStorage.removeItem(HIST_KEY); } catch (e) {}
+      histCache = null; histOld = histEmpty(); histLive = histLive ? histEmpty() : null;
+      mergeHistory(); refreshCurrentTab();
+    }
+    window.__vegaSeasonCheck = (resetAt) => {
+      if (!resetAt) return;
+      let at = 0; try { at = (JSON.parse(localStorage.getItem(HIST_KEY) || 'null') || {}).at || 0; } catch (e) {}
+      const seen = Number(localStorage.getItem('vxSeasonSeen') || 0);
+      if (resetAt > seen) { localStorage.setItem('vxSeasonSeen', String(resetAt)); if (at && at < resetAt) dropHistoryCache(); }
+    };
     function saveHistory(data) {
       histOld = data;
       try { localStorage.setItem(HIST_KEY, JSON.stringify({ v: 1, at: Date.now(), until: recentFrom, data })); } catch (e) {}
@@ -1818,12 +1830,13 @@
     };
     const plainDoc = (o) => { const r = {}; Object.keys(o).forEach(k => { const v = o[k]; r[k] = (v && typeof v.toDate === 'function') ? v.toDate().toISOString() : v; }); return r; };
 
-    window.vxBackup = async () => {
+    window.vxBackup = async (season) => {
       if (!currentUser || currentUser.role !== 'admin') return alert('백업은 운영진만 가능합니다.');
+      season = season === true;
       showToast('백업 파일을 만드는 중이에요...', 3500);
       try {
-        const out = { exportedAt: new Date().toISOString(), note: '순천 VEGA 백업 (회원 비밀번호와 익명 건의사항 작성자 정보, 회원 개인 일지는 포함하지 않음)' };
-        for (const c of ['members', 'events', 'regularVotes', 'reactions', 'posts', 'comments', 'suggestions', 'lineups']) {
+        const out = { exportedAt: new Date().toISOString(), note: season ? '순천 VEGA 한 해 마감 전체 백업 (회원 비밀번호와 익명 건의사항 작성자 정보는 포함하지 않음)' : '순천 VEGA 백업 (회원 비밀번호와 익명 건의사항 작성자 정보, 회원 개인 일지는 포함하지 않음)' };
+        for (const c of ['members', 'events', 'regularVotes', 'reactions', 'posts', 'comments', 'suggestions', 'lineups', ...(season ? ['journals', 'trainingPlans'] : [])]) {
           const s = await getDocs(collection(db, c));
           out[c] = s.docs.map(d => {
             const o = plainDoc({ id: d.id, ...d.data() });
@@ -1832,11 +1845,80 @@
             return o;
           });
         }
-        window.vxDownload(`vega-backup-${getTodayString()}.json`, JSON.stringify(out, null, 1), 'application/json');
+        window.vxDownload(`vega-${season ? 'year-end-' : ''}backup-${getTodayString()}.json`, JSON.stringify(out, null, 1), 'application/json');
         localStorage.setItem('vxBackupAt', String(Date.now()));
         showToast('백업 파일을 내려받았어요 📦', 3000);
         refreshCurrentTab();
-      } catch (e) { console.error(e); alert('백업 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'); }
+        return true;
+      } catch (e) { console.error(e); alert('백업 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'); return false; }
+    };
+
+    /* ---------- 내년으로 넘기기 (운영진) ----------
+       기준 날짜 이전의 기록을 모두 지우고 새 시즌을 시작.
+       남기는 것: 회원 명단, 영상게시판(유튜브 링크), 공지사항(+ 그 댓글), 기준 날짜부터 잡혀 있는 일정·투표, 앱 설치·알림 등록 정보
+       지우는 것: 일정·정기운동 투표·게스트·만족도·자유게시판 등 나머지 글과 댓글·사진, 건의사항, 엔트리, 회원 일지, 훈련 계획 */
+    const SEASON_KEEP = (p) => p.category === '영상게시판' || p.category === '공지사항';
+    async function seasonPlan(cut) {
+      const all = async (c) => (await getDocs(collection(db, c))).docs;
+      const [posts, comments, events, votes, reacts, sugg, lineups, journals, plans] = await Promise.all(
+        ['posts', 'comments', 'events', 'regularVotes', 'reactions', 'suggestions', 'lineups', 'journals', 'trainingPlans'].map(all));
+      const before = (d) => !!d && String(d) < cut;
+      const delPosts = posts.filter(d => !SEASON_KEEP(d.data()) && before(d.data().date));
+      const delPostIds = new Set(delPosts.map(d => d.id));
+      const livePostIds = new Set(posts.filter(d => !delPostIds.has(d.id)).map(d => d.id));
+      return {
+        posts: delPosts,
+        comments: comments.filter(d => { const pid = String(d.data().postId || ''); return delPostIds.has(pid) || !livePostIds.has(pid); }),
+        events: events.filter(d => before(d.data().date)),
+        regularVotes: votes.filter(d => d.id < cut),
+        reactions: reacts.filter(d => d.id < cut),
+        suggestions: sugg.filter(d => before(d.data().date) || !d.data().date),
+        lineups: lineups.filter(d => before(d.data().date)),
+        journals: journals.filter(d => before(d.data().date) || !d.data().date),
+        trainingPlans: plans
+      };
+    }
+    const SEASON_LABEL = { events: '일정', regularVotes: '정기운동 투표·게스트', reactions: '운동 만족도', posts: '게시글(공지·영상 제외)', comments: '댓글', suggestions: '익명 건의사항', lineups: '엔트리', journals: '회원 일지', trainingPlans: '훈련 계획' };
+    window.vxNewSeason = async () => {
+      if (!currentUser || currentUser.role !== 'admin') return alert('운영진만 가능합니다.');
+      const el = document.getElementById('vxSeasonCut');
+      const cut = (el && el.value) || getTodayString();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cut)) return alert('기준 날짜를 확인해 주세요.');
+      showToast('지울 항목을 세는 중이에요...', 3000);
+      let plan;
+      try { plan = await seasonPlan(cut); } catch (e) { console.error(e); return alert('데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+      const lines = Object.keys(SEASON_LABEL).filter(k => plan[k].length).map(k => `· ${SEASON_LABEL[k]} ${plan[k].length}건`);
+      const total = Object.values(plan).reduce((a, b) => a + b.length, 0);
+      if (!total) return alert(`${cut} 이전에 지울 기록이 없어요.`);
+      if (!confirm(`[내년으로 넘기기]\n${cut} 이전 기록을 모두 지웁니다.\n\n${lines.join('\n')}\n\n남는 것: 회원 명단, 공지사항, 영상게시판, ${cut}부터 잡힌 일정\n\n진행하면 먼저 전체 백업 파일을 내려받아요. 계속할까요?`)) return;
+      const ok = await window.vxBackup(true);
+      if (!ok) return;
+      const typed = prompt(`백업 파일이 내려받아졌는지 확인한 뒤,\n정말 지우려면 아래 칸에 '초기화'라고 입력하세요.\n(지운 뒤에는 되돌릴 수 없어요)`);
+      if ((typed || '').trim() !== '초기화') return showToast('취소했어요', 2000);
+      showToast('새 시즌을 준비하는 중이에요... 창을 닫지 마세요', 8000);
+      let n = 0, fail = 0;
+      try {
+        for (const k of Object.keys(SEASON_LABEL)) {
+          const list = plan[k];
+          for (let i = 0; i < list.length; i += 20) {
+            const r = await Promise.allSettled(list.slice(i, i + 20).map(d => deleteDoc(d.ref)));
+            r.forEach(x => x.status === 'fulfilled' ? n++ : fail++);
+          }
+        }
+        /* 지운 게시글의 사진 파일도 정리 (Storage) */
+        const urls = plan.posts.map(d => d.data().image).filter(u => typeof u === 'string' && u.includes('firebasestorage'));
+        if (urls.length) {
+          try {
+            const { getStorage, ref, deleteObject } = await import("https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js");
+            const st = getStorage(app);
+            await Promise.allSettled(urls.map(u => deleteObject(ref(st, u))));
+          } catch (e) { console.warn('사진 정리 실패', e); }
+        }
+        /* 모든 기기에 '새 시즌' 알림 → 기기에 저장된 지난 기록을 버리게 함 */
+        await setDoc(doc(db, "meta", "members"), { v: Date.now().toString(36) + 's', seasonReset: Date.now(), seasonCut: cut }, { merge: true });
+        dropHistoryCache();
+        alert(`새 시즌 준비 완료! ${n}건을 지웠어요.${fail ? `\n(${fail}건은 지우지 못했어요. 잠시 후 다시 눌러 주세요)` : ''}`);
+      } catch (e) { console.error(e); alert(`진행 중 오류가 발생했어요. (${n}건 삭제됨) 다시 눌러 남은 기록을 지울 수 있어요.`); }
     };
 
     window.vxCleanup = async () => {
@@ -1895,6 +1977,8 @@
       catch (e) { prompt('아래 문구를 복사해 주세요', text); }
     };
 
+    /* 1~2월에 누르면 올해 1월 1일, 그 외에는 내년 1월 1일이 기본 기준 날짜 */
+    function seasonDefaultCut() { const t = getTodayString(), y = +t.slice(0, 4), m = +t.slice(5, 7); return m <= 2 ? `${y}-01-01` : `${y + 1}-01-01`; }
     function renderRetentionCardHTML() {
       const warnDay = dateAgo(RETENTION_DAYS - BACKUP_WARN_DAYS);
       const dates = [
@@ -1915,6 +1999,12 @@
           <div class="flex gap-2">
             <button onclick="window.vxBackup()" class="flex-1 bg-indigo-950 text-white text-xs font-bold py-2.5 rounded-xl">⬇️ 백업 다운로드</button>
             <button onclick="window.vxCleanup()" class="flex-1 bg-white text-rose-600 border border-rose-200 text-xs font-bold py-2.5 rounded-xl">🧹 1년 지난 데이터 정리</button>
+          </div>
+          <div class="mt-4 pt-4 border-t border-gray-200">
+            <h4 class="text-xs sm:text-sm font-black text-gray-900 mb-1">🎆 내년으로 넘기기</h4>
+            <p class="text-[11px] text-gray-500 leading-relaxed mb-2">기준 날짜 이전 기록을 모두 지우고 새 시즌을 시작해요. <strong>회원 명단 · 공지사항 · 영상게시판</strong>과 기준 날짜부터 잡혀 있는 일정은 남아요. 누르면 먼저 전체 백업 파일을 내려받아요.</p>
+            <label class="flex items-center gap-2 mb-2"><span class="text-[11px] font-bold text-gray-600 shrink-0">기준 날짜</span><input type="date" id="vxSeasonCut" value="${seasonDefaultCut()}" class="flex-1 p-2 border border-gray-300 rounded-xl text-xs font-bold bg-white"></label>
+            <button onclick="window.vxNewSeason()" class="w-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold py-2.5 rounded-xl">내년으로 넘기기 (기록 초기화)</button>
           </div>
         </div>`;
     }
