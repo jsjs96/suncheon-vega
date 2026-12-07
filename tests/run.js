@@ -120,10 +120,16 @@ const errors = [];
   await a.evaluate(() => window.closeEventDetailModal());
   await shot(a, 'home');
 
+  /* ---------- 같은 내용이면 홈을 다시 그리지 않음 ---------- */
+  await a.evaluate(() => window.__vega.refresh()); await a.waitForTimeout(300);
+  await a.evaluate(() => { document.querySelector('[data-pc="vote"]').dataset.mark = '1'; window.__vega.refresh(); }); await a.waitForTimeout(300);
+  ok(await a.locator('[data-pc="vote"][data-mark="1"]').count() === 1, '내용이 같으면 홈 화면을 그대로 둠');
+
   /* ---------- 기존 정기운동 투표 ---------- */
   await a.click('[data-pc="vote"] .vx-vote-btn:has-text("불참")'); await a.waitForTimeout(300);
   const rv = await a.evaluate((d) => window.__FAKE.regularVotes[d], ds(2));
   ok(rv && rv.votes && rv.votes['최지상'] === '불참', '정기운동 투표 저장 (기존 기능)');
+  ok(await a.locator('[data-pc="vote"] .vx-vote-btn.is-no').count() === 1 && await a.locator('[data-pc="vote"][data-mark="1"]').count() === 0, '내용이 바뀌면 홈 화면을 새로 그림');
 
   /* ---------- 마감 · 지난 투표 ---------- */
   await a.click('#vpHome >> text=송년회 메뉴 정하기');

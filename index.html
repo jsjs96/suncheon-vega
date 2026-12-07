@@ -1561,10 +1561,27 @@
       if (!t || !t.closest || t.closest('input, textarea, select, label, [contenteditable="true"]')) return;
       if (t.closest('button, a, [onclick]')) a.blur();
     }, true);
+    /* [개선] 홈 화면은 먼저 보이지 않는 곳에 그려 보고, 지난번과 똑같으면 화면을 바꾸지 않아요.
+       (다른 사람이 투표해도 내 화면에 보이는 내용이 같으면 깜빡임·이미지 다시 받기·스크롤 흔들림이 없음) */
+    let lastHomeHTML = null, lastTabRendered = null;
     function renderTabNow(app) {
       undockPostDetail();
+      const prevTab = lastTabRendered;
+      lastTabRendered = currentTab;
       if (app) app.dataset.tab = currentTab;   /* PC 배치에서 탭별 규칙에 사용 */
       if (currentTab !== 'calendar') destroyCalendar();
+      if (currentTab === 'home') {
+        const typing = app && document.activeElement && app.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+        if (!app || typing || prevTab !== 'home') { renderHome(app); lastHomeHTML = null; return; }
+        const tmp = document.createElement('div');
+        renderHome(tmp);
+        const html = tmp.innerHTML;
+        if (html === lastHomeHTML && app.childElementCount) return;
+        app.replaceChildren(...tmp.childNodes);
+        lastHomeHTML = html;
+        return;
+      }
+      lastHomeHTML = null;
       if (currentTab === 'home') renderHome(app);
       else if (currentTab === 'calendar') renderCalendarTab(app);
       else if (currentTab === 'board') renderBoardTab(app);
@@ -2350,6 +2367,7 @@
     }
 
     function renderHome(container) {
+      if (container && container.id === 'app') lastHomeHTML = null;   /* 바로 그릴 때는 비교 기록을 지움 */
       /* [추가] 화면 갱신(실시간 데이터 수신) 시에도 건의사항 입력 내용/커서 유지 */
       const prevSugInput = document.getElementById('homeSuggestionInput');
       let sugFocus = null;
