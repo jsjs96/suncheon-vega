@@ -6,7 +6,7 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '39';</script>
+  <script>window.VEGA_V = '40';</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
        vxAlert(글) · await vxConfirm(글) → 참/거짓 · await vxPrompt(글, 기본값) → 글자 또는 null -->
   <script>
@@ -74,6 +74,37 @@
     window.vxPrompt = function (msg, def, opt) { return ask('prompt', msg, def, opt); };
     /* 기존 alert() 는 모두 앱 디자인 창으로 (기다리지 않아도 되는 안내 글) */
     window.alert = function (msg) { window.vxAlert(msg); };
+    /* [추가] 저장 실패 안내: 왜 실패했는지 쉬운 말로 */
+    window.vxSaveError = function (err, what) {
+      try { console.error(err); } catch (e) {}
+      var code = String((err && err.code) || '').replace(/^(firestore|storage)\//, '');
+      var why = code === 'permission-denied' || code === 'unauthorized' ? 'Firebase 보안 규칙이 저장을 막고 있어요. 운영진에게 알려 주세요.'
+        : code === 'resource-exhausted' || code === 'quota-exceeded' ? 'Firebase 무료 사용량을 오늘 다 썼어요. 내일 오후 5시 이후 다시 시도해 주세요.'
+        : (code === 'unavailable' || code === 'deadline-exceeded' || code === 'retry-limit-exceeded' || navigator.onLine === false) ? '인터넷 연결을 확인하고 다시 눌러 주세요.'
+        : '잠시 후 다시 눌러 주세요.';
+      window.vxAlert((what || '저장') + '에 실패했어요.\n' + why + '\n(오류 코드: ' + (code || (err && err.message) || '알 수 없음') + ')');
+    };
+    /* 따로 오류 처리를 안 한 곳에서 Firebase 저장이 실패해도 말없이 넘어가지 않게 */
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e.reason, code = String((r && r.code) || '');
+      if (r && (r.name === 'FirebaseError' || /^(firestore|storage)\//.test(code))) { e.preventDefault(); window.vxSaveError(r); }
+    });
+    /* [추가] 인터넷이 끊기면 위쪽에 안내 띠 (다시 연결되면 저장해 둔 내용이 자동으로 올라가요) */
+    function netBar() {
+      var off = navigator.onLine === false, bar = document.getElementById('vxOffline');
+      if (!document.body) return;
+      if (off && !bar) {
+        bar = document.createElement('div'); bar.id = 'vxOffline'; bar.setAttribute('role', 'status');
+        bar.style.cssText = 'position:fixed;left:0;right:0;margin:0 auto;width:max-content;box-sizing:border-box;top:calc(env(safe-area-inset-top, 0px) + 70px);z-index:9998;background:#FFB61E;color:#111113;font-size:13px;font-weight:800;padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:calc(100vw - 24px);text-align:center';
+        bar.textContent = '인터넷이 끊겼어요 · 연결되면 자동으로 저장돼요';
+        document.body.appendChild(bar);
+      } else if (!off && bar) {
+        bar.remove();
+      }
+    }
+    window.addEventListener('offline', netBar);
+    window.addEventListener('online', netBar);
+    document.addEventListener('DOMContentLoaded', netBar);
   })();
   </script>
   <script>try{var d=localStorage.getItem('vxDark');if(d!=='0')document.documentElement.classList.add('dark');}catch(e){}</script>
@@ -1718,11 +1749,27 @@
       if (!k) { rebuildPosts(); return; }
       unsubMyPosts = onSnapshot(query(collection(db, "posts"), where("author", "==", k)), (s) => { postParts.mine = mapDocs(s).filter(p => (p.date || '') >= cutoffDate() || p.category === '영상게시판'); rebuildPosts(); });
     }
-    function bindVideos() {
-      if (videosBound) return;
+    /* [읽기 절약] 영상은 최근 20개만 받고, '이전 영상 더보기'로 20개씩 더 받아요.
+       (Firebase에 '종류+날짜' 색인이 없으면 예전처럼 전부 받아요. 콘솔에 색인 만드는 링크가 나와요) */
+    const VIDEO_PAGE = 20;
+    let videoLimit = VIDEO_PAGE, videosHasMore = false, unsubVideos = null, videoNoIndex = false;
+    function bindVideos(force) {
+      if (videosBound && !force) return;
       videosBound = true;
-      onSnapshot(query(collection(db, "posts"), where("category", "==", "영상게시판")), (s) => { postParts.video = mapDocs(s); rebuildPosts(); });
+      if (unsubVideos) unsubVideos();
+      const col = collection(db, "posts");
+      const all = () => onSnapshot(query(col, where("category", "==", "영상게시판")), (s) => { postParts.video = mapDocs(s); videosHasMore = false; rebuildPosts(); });
+      if (videoNoIndex) { unsubVideos = all(); return; }
+      unsubVideos = onSnapshot(query(col, where("category", "==", "영상게시판"), orderBy("date", "desc"), limit(videoLimit)), (s) => {
+        postParts.video = mapDocs(s);
+        videosHasMore = s.size >= videoLimit;
+        rebuildPosts();
+      }, (err) => {
+        console.warn('영상 최근 순 불러오기 실패 → 전부 불러오기로 전환 (Firebase 색인 필요)', err && err.message);
+        videoNoIndex = true; unsubVideos = all();
+      });
     }
+    window.loadMoreVideos = () => { videoLimit += VIDEO_PAGE; bindVideos(true); };
 
     /* 댓글: 열어 본 게시글의 댓글 + 내가 쓴 댓글만 */
     const commentParts = { post: [], mine: [] };
@@ -3056,13 +3103,7 @@
         await setDoc(doc(db, "regularVotes", dateKey), { votes: votesObj }, { merge: true });
         if (CHEER_MESSAGES[status]) showToast(pickRandom(CHEER_MESSAGES[status]));
       } catch (err) {
-        console.error(err);
-        const code = (err && err.code) || '';
-        const why = code === 'permission-denied' ? 'Firebase 보안 규칙이 저장을 막고 있어요. (규칙 기한 만료 등) 운영진에게 알려 주세요.'
-          : code === 'resource-exhausted' ? 'Firebase 무료 사용량을 오늘 다 썼어요. 내일 오후 5시 이후 다시 시도해 주세요.'
-          : (code === 'unavailable' || !navigator.onLine) ? '인터넷 연결을 확인하고 다시 눌러 주세요.'
-          : '잠시 후 다시 눌러 주세요.';
-        alert(`투표 저장에 실패했어요.\n${why}\n(오류 코드: ${code || err.message || '알 수 없음'})`);
+        window.vxSaveError(err, '투표 저장');
       }
     };
 
@@ -3337,7 +3378,8 @@
       if (!currentViewingEventId) return;
       const targetId = currentViewingEventId;
       if (!await vxConfirm('이 일정을 삭제하시겠습니까?')) return;
-      await deleteDoc(doc(db, "events", String(targetId)));
+      try { await deleteDoc(doc(db, "events", String(targetId))); }
+      catch (err) { return window.vxSaveError(err, '삭제'); }
       window.closeEventDetailModal();
       alert('삭제되었습니다.');
     };
@@ -3488,6 +3530,7 @@
           </section>
           ${renderPaginationUI(posts.length, 5, pageState.boardPosts, 'changeBoardPage')}
           ${(!isSuggestionTab && currentBoardCategory !== '영상게시판' && postsHasMore) ? `<button onclick="window.loadMorePosts()" class="v2-btn w-full mt-3">이전 글 더보기</button>` : ''}
+          ${(currentBoardCategory === '영상게시판' && videosHasMore) ? `<button onclick="window.loadMoreVideos()" class="v2-btn w-full mt-3">이전 영상 더보기</button>` : ''}
         </div>
       `;
       pcDockBoard(container);
@@ -3495,18 +3538,33 @@
 
     window.changeBoardPage = (p) => { pageState.boardPosts = p; renderBoardTab(document.getElementById('app')); };
 
+    /* [추가] Storage에 올린 사진 지우기 (실패해도 글 삭제·수정은 그대로 진행) */
+    async function deleteStoredImage(url) {
+      if (typeof url !== 'string' || !url.includes('firebasestorage')) return;
+      try {
+        const { getStorage, ref, deleteObject } = await import("https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js");
+        await deleteObject(ref(getStorage(app), url));
+      } catch (e) { console.warn('사진 정리 실패', e); }
+    }
     window.deletePostByAdmin = async (postId, category) => {
       if (await vxConfirm('이 글을 삭제하시겠습니까?')) {
-        if (category === '🔒 익명 건의사항') {
-          /* [추가] 건의사항 삭제 권한 재확인: 운영진 또는 작성자 본인만 */
-          const sug = sampleData.suggestions.find(s => String(s.id) === String(postId));
-          const allowed = currentUser && (currentUser.role === 'admin' || isMySuggestion(sug));
-          if (!allowed) return alert('삭제 권한이 없습니다.');
-          await deleteDoc(doc(db, "suggestions", String(postId)));
-        } else {
-          await deleteDoc(doc(db, "posts", String(postId)));
-        }
-        alert('삭제되었습니다.');
+        try {
+          if (category === '🔒 익명 건의사항') {
+            /* [추가] 건의사항 삭제 권한 재확인: 운영진 또는 작성자 본인만 */
+            const sug = sampleData.suggestions.find(s => String(s.id) === String(postId));
+            const allowed = currentUser && (currentUser.role === 'admin' || isMySuggestion(sug));
+            if (!allowed) return alert('삭제 권한이 없습니다.');
+            await deleteDoc(doc(db, "suggestions", String(postId)));
+          } else {
+            /* [추가] 글과 함께 그 글의 댓글·사진도 지움 (남은 찌꺼기가 저장 공간을 차지하지 않게) */
+            const post = sampleData.boardPosts.find(p => String(p.id) === String(postId));
+            const cs = await getDocs(query(collection(db, "comments"), where("postId", "==", String(postId))));
+            await deleteDoc(doc(db, "posts", String(postId)));
+            await Promise.allSettled(cs.docs.map(d => deleteDoc(d.ref)));
+            if (post) deleteStoredImage(post.image);
+          }
+          alert('삭제되었습니다.');
+        } catch (err) { window.vxSaveError(err, '삭제'); }
       }
     };
 
@@ -3705,8 +3763,7 @@
         if (uploadedImageBase64) uploadedImageBase64 = await storeImage(uploadedImageBase64);
         await createOrUpdatePost();
       } catch (err) {
-        console.error(err);
-        alert('저장 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.');
+        window.vxSaveError(err);
       } finally {
         setPostSubmitting(false);
       }
@@ -3745,14 +3802,16 @@
           const post = sampleData.boardPosts.find(p => String(p.id) === String(editId));
           if (!post || post.author !== currentUser.name) return alert('작성자 본인만 수정할 수 있습니다.');
           if (!title) return alert('제목을 입력해 주세요.');
+          const newImage = uploadedImageBase64 || editingExistingImage || null;
           await updateDoc(doc(db, "posts", String(editId)), {
             title: title,
             content: content,
             videoUrl: editCat === '영상게시판' ? videoUrl : null,
-            image: uploadedImageBase64 || editingExistingImage || null,
+            image: newImage,
             edited: true,
             updatedAt: serverTimestamp()
           });
+          if (post.image && post.image !== newImage) deleteStoredImage(post.image);   /* [추가] 바꾸거나 뺀 예전 사진 정리 */
         }
 
         alert('게시글이 수정되었습니다.');

@@ -30,6 +30,7 @@ function run(q) {
   return { docs, empty: !docs.length, size: docs.length, forEach: (f) => docs.forEach(f) };
 }
 window.__fsReads = 0;
+function failIfAsked() { const c = window.__FAKE_FAIL; if (c) { const e = new Error('fake ' + c); e.name = 'FirebaseError'; e.code = c; throw e; } }
 function fire() { setTimeout(() => subs.forEach(s => s()), 0); }
 export function onSnapshot(q, cb, err) {
   let last = null;
@@ -41,10 +42,10 @@ export async function getDocs(q) { return run(q); }
 export async function getDoc(d) { return mkDoc(d.c, d.id, coll(d.c)[d.id]); }
 function setPath(o, path, v) { let t = o; for (let i = 0; i < path.length - 1; i++) t = t[path[i]] = t[path[i]] || {}; const k = path[path.length - 1]; if (v === DEL) delete t[k]; else t[k] = v; }
 function strip(o) { if (o && typeof o === 'object' && !Array.isArray(o)) { if (o.toDate) return o.toDate().toISOString(); const r = {}; for (const k in o) if (o[k] !== DEL) r[k] = strip(o[k]); return r; } return o; }
-export async function setDoc(d, data, opt) { const c = coll(d.c); c[d.id] = opt && opt.merge ? { ...(c[d.id] || {}), ...strip(data) } : strip(data); fire(); }
-export async function addDoc(col, data) { const id = 'auto' + (++auto); coll(col.c)[id] = strip(data); fire(); return { id }; }
-export async function updateDoc(d, ...a) { const c = coll(d.c); if (!c[d.id]) throw new Error('no doc'); const o = c[d.id];
+export async function setDoc(d, data, opt) { failIfAsked(); const c = coll(d.c); c[d.id] = opt && opt.merge ? { ...(c[d.id] || {}), ...strip(data) } : strip(data); fire(); }
+export async function addDoc(col, data) { failIfAsked(); const id = 'auto' + (++auto); coll(col.c)[id] = strip(data); fire(); return { id }; }
+export async function updateDoc(d, ...a) { failIfAsked(); const c = coll(d.c); if (!c[d.id]) throw new Error('no doc'); const o = c[d.id];
   if (a[0] instanceof FieldPath || typeof a[0] === 'string') { for (let i = 0; i < a.length; i += 2) setPath(o, a[i] instanceof FieldPath ? a[i].p : a[i].split('.'), a[i + 1] === DEL ? DEL : strip(a[i + 1])); }
   else for (const k in a[0]) setPath(o, k.split('.'), a[0][k] === DEL ? DEL : strip(a[0][k])); fire(); }
-export async function deleteDoc(d) { delete coll(d.c)[d.id]; fire(); }
+export async function deleteDoc(d) { failIfAsked(); delete coll(d.c)[d.id]; fire(); }
 export const writeBatch = () => { const ops = []; return { set: (d, v, o) => ops.push(() => setDoc(d, v, o)), update: (d, v) => ops.push(() => updateDoc(d, v)), delete: (d) => ops.push(() => deleteDoc(d)), commit: async () => { for (const f of ops) await f(); } }; };
