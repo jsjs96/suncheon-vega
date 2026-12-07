@@ -139,7 +139,7 @@ function lineupSearchHTML(L) {
   const hl = (n, [a, b]) => `${lnEsc(n.slice(0, a))}<mark>${lnEsc(n.slice(a, b))}</mark>${lnEsc(n.slice(b))}`;
   return `<p class="text-xs v2-mut mt-2 mb-1.5">${hits.length ? `명단에서 ${hits.length}명 찾았어요 · 누르면 코트에 들어가요` : '명단에서 찾지 못했어요'}</p>
     <div class="v2-hits">
-      ${hits.map(h => `<button type="button" onclick="window.lineupPick('${lnEsc(h.n)}')"><span>${hl(h.n, h.r)}</span><small>${label(h.n)}</small></button>`).join('')}
+      ${hits.map(h => `<button type="button" onclick="window.lineupPick('${vxJ(h.n)}')"><span>${hl(h.n, h.r)}</span><small>${label(h.n)}</small></button>`).join('')}
       ${!exact && !lnIsCho(q) && !/^\d+$/.test(q) ? `<button type="button" class="add" onclick="window.addLineupGuest(true)"><span>"${lnEsc(q)}" 게스트로 추가</span><small>명단에 없는 사람</small></button>` : ''}
     </div>`;
 }
@@ -181,7 +181,7 @@ function lineupServeHTML(L) {
     <p class="v2-serve-sec">선발 · 서브 순서 <b>1~9번</b><span>${L.placed.length}/${LINEUP_COURT_SIZE}</span></p>
     ${order.length ? `<ol>${starters}</ol>` : ''}
     ${rest.length ? `<p class="text-xs v2-mut mt-2 mb-1.5">코트에 있는 선수예요. 누르는 순서대로 ${order.length + 1}번이 돼요</p>
-      <div class="flex flex-wrap gap-1.5">${rest.map(n => `<button type="button" onclick="window.lineupServeAdd('${lnEsc(n)}')" class="v2-lchip" style="cursor:pointer">${lnNoTag(n)}${lnEsc(n)}</button>`).join('')}</div>` : ''}
+      <div class="flex flex-wrap gap-1.5">${rest.map(n => `<button type="button" onclick="window.lineupServeAdd('${vxJ(n)}')" class="v2-lchip" style="cursor:pointer">${lnNoTag(n)}${lnEsc(n)}</button>`).join('')}</div>` : ''}
     ${!L.placed.length ? '<p class="text-xs v2-mut m-0">명단에서 이름을 누르면 1번부터 선발로 들어가요</p>' : ''}
     <p class="v2-serve-sec" style="margin-top:14px">후보 <b>10~15번</b><span>${L.bench.length}/${LINEUP_TOTAL - LINEUP_COURT_SIZE}</span></p>
     ${L.bench.length ? `<ol>${subs}</ol>` : `<p class="text-xs v2-mut m-0">선발 9명이 차면 다음에 누른 사람은 후보로 들어가요</p>`}
@@ -349,7 +349,7 @@ function lineupLoadHTML(L) {
     <div class="flex items-center justify-between mb-2"><p class="v2-llab" style="margin:0">지난 엔트리 불러오기</p><button type="button" onclick="window.lineupLoadToggle()" class="v2-btn is-sm">닫기</button></div>
     <p class="text-xs v2-mut mt-0 mb-2">고르면 코트 배치, 서브 순서, 후보가 그대로 들어와요</p>
     ${others.map(l => { const d = new Date((l.date || '') + 'T00:00:00'); const ok = !isNaN(d);
-      return `<button type="button" onclick="window.lineupLoadFrom('${lnEsc(String(l.id))}')" class="v2-row">
+      return `<button type="button" onclick="window.lineupLoadFrom('${vxJ(String(l.id))}')" class="v2-row">
         <span class="v2-num" style="font-size:18px;width:44px">${ok ? `${d.getMonth() + 1}/${d.getDate()}` : ''}</span>
         <span class="v2-ell font-bold">${lnEsc(l.title || '')}</span>
         <span class="text-xs v2-mut shrink-0">선발 ${(l.placed || []).length} · 후보 ${(l.bench || []).length}</span>
@@ -391,7 +391,7 @@ function renderLineupEditor() {
         const st = hasVotes ? votes[n] : null;
         return `<span class="inline-flex items-center gap-0.5">
           <span data-name="${lnEsc(n)}" data-from="roster" class="lineup-chip v2-lchip" style="touch-action:none;">${lnNoTag(n)}${lnEsc(n)}${st === '참가' ? '<i class="dot" aria-label="참가 투표"></i>' : ''}${isGuest ? '<b class="g">게스트</b>' : ''}</span>
-          ${isGuest ? `<button type="button" onclick="window.removeLineupGuest('${lnEsc(n)}')" class="v2-lx" aria-label="${lnEsc(n)} 게스트 빼기">✕</button>` : ''}
+          ${isGuest ? `<button type="button" onclick="window.removeLineupGuest('${vxJ(n)}')" class="v2-lx" aria-label="${lnEsc(n)} 게스트 빼기">✕</button>` : ''}
         </span>`;
       }).join('');
 
@@ -782,7 +782,7 @@ window.openLineupView = (eventId) => {
       <p class="text-xs v2-mut m-0">작성: ${lnEsc(lu.createdBy || '')}</p>
       </div></div>
     </div>
-    <div class="v2-lbar"><button onclick="window.closeLineupModal()" class="v2-btn">닫기</button><button id="lnShareBtn" onclick="window.lineupShareImage('${lnEsc(String(lu.id))}')" class="v2-btn is-ink">이미지로 공유</button></div>
+    <div class="v2-lbar"><button onclick="window.closeLineupModal()" class="v2-btn">닫기</button><button id="lnShareBtn" onclick="window.lineupShareImage('${vxJ(String(lu.id))}')" class="v2-btn is-ink">이미지로 공유</button></div>
   `;
   m.classList.remove('hidden');
   lnWakeOn();
@@ -806,10 +806,10 @@ window.injectLineupButtons = (evt) => {
       ? '<span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded ml-1">공개됨</span>'
       : '<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded ml-1">초안</span>';
     box.innerHTML = `
-      <button onclick="window.openLineupEditor('${evt.id}')" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold py-2.5 rounded-xl text-xs transition">📋 엔트리 ${lu ? '수정' : '작성'}${badge}</button>
-      ${lu ? `<button onclick="window.openLineupView('${evt.id}')" class="w-full mt-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2 rounded-xl text-xs">미리보기</button>` : ''}`;
+      <button onclick="window.openLineupEditor('${vxJ(evt.id)}')" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold py-2.5 rounded-xl text-xs transition">📋 엔트리 ${lu ? '수정' : '작성'}${badge}</button>
+      ${lu ? `<button onclick="window.openLineupView('${vxJ(evt.id)}')" class="w-full mt-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2 rounded-xl text-xs">미리보기</button>` : ''}`;
   } else {
-    box.innerHTML = `<button onclick="window.openLineupView('${evt.id}')" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold py-2.5 rounded-xl text-xs transition">📋 엔트리 보기</button>`;
+    box.innerHTML = `<button onclick="window.openLineupView('${vxJ(evt.id)}')" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold py-2.5 rounded-xl text-xs transition">📋 엔트리 보기</button>`;
   }
   const inner = document.querySelector('#eventDetailModal > div');
   inner.insertBefore(box, inner.lastElementChild);
@@ -835,7 +835,7 @@ function renderLineupHomeCardHTML() {
           const t = ({ regular: 'regular', match: 'match', friendly: 'friendly' })[evt.type] || 'etc';
           const d = new Date(evt.date + 'T00:00:00');
           return `
-            <button onclick="window.openLineupView('${l.id}')" class="v2-evt">
+            <button onclick="window.openLineupView('${vxJ(l.id)}')" class="v2-evt">
               <span class="v2-date t-${t}"><b>${d.getDate()}</b><small>${d.getMonth() + 1}월 · ${'일월화수목금토'[d.getDay()]}</small></span>
               <span class="min-w-0 flex-1"><span class="block text-[15px] font-bold truncate">${lnEsc(evt.title)}${l.edited ? ' <span class="text-xs v2-mut font-medium">수정됨</span>' : ''}</span><span class="block text-[13px] mt-0.5 font-bold" style="color:${r && r.type === 'court' ? 'var(--vg-red-text)' : 'var(--vg-faint)'}">${mine || '엔트리를 확인해 보세요'}</span></span>
               <span class="v2-more shrink-0">보기</span>
@@ -915,7 +915,7 @@ function journalCardHTML() {
     <div class="mt-2">
       ${mine.length === 0 ? '<div class="v2-empty"><p>운동 끝나고 30초만 투자해 첫 일지를 남겨 보세요.</p><button onclick="window.vxJournalOpen()" class="v2-btn is-sm">첫 일지 쓰기</button></div>' : ''}
       ${mine.slice(0, jLimit).map(j => `
-        <button onclick="window.vxJournalOpen('${j.id}')" class="v2-row" style="display:block">
+        <button onclick="window.vxJournalOpen('${vxJ(j.id)}')" class="v2-row" style="display:block">
           <span class="flex justify-between items-center text-xs mb-1"><span class="font-bold">${j.date}</span><span class="v2-mut">${j.sharedWithCoach ? '코치 공유' : '나만 보기'}${(j.coachComments || []).length ? ' · 코치 코멘트' : ''}</span></span>
           <span class="block text-[13px] v2-mut truncate">${lnEsc(j.improve || j.good || j.next || '')}</span>
         </button>`).join('')}
@@ -957,7 +957,7 @@ window.vxSet = (k, v) => { jSync(); jd[k] = v; jRender(); };
 window.vxPickEvent = (id) => { jSync(); const e = sampleData.events.find(x => String(x.id) === String(id)); jd.eventId = id; if (e) jd.date = e.date; jRender(); };
 function tagRow(key) {
   const on = key === 'improveTags' ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-indigo-100 text-indigo-800 border-indigo-300';
-  return TAGS.map(t => `<button type="button" onclick="window.vxTag('${key}','${t}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${jd[key].includes(t) ? on : 'bg-white text-gray-500 border-gray-300'}">${t}</button>`).join('');
+  return TAGS.map(t => `<button type="button" onclick="window.vxTag('${vxJ(key)}','${vxJ(t)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${jd[key].includes(t) ? on : 'bg-white text-gray-500 border-gray-300'}">${t}</button>`).join('');
 }
 function jRender() {
   const votes = sampleData.regularVotesByDate || {};
@@ -972,7 +972,7 @@ function jRender() {
     <select onchange="window.vxPickEvent(this.value)" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs bg-white"><option value="">직접 날짜 입력</option>${evts.map(e => `<option value="${e.id}" ${String(e.id) === String(jd.eventId) ? 'selected' : ''}>${e.date} ${lnEsc(e.title)}</option>`).join('')}</select>
     <input id="jDate" type="date" value="${jd.date}" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs mt-2" />
     <label class="block text-xs font-bold text-gray-700 mt-3 mb-1">컨디션</label>
-    <div class="grid grid-cols-3 gap-1.5">${MOODS.map(([k, l]) => `<button type="button" onclick="window.vxSet('mood','${k}')" class="py-2 rounded-xl text-[11px] font-bold border ${jd.mood === k ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-gray-500 border-gray-300'}">${l}</button>`).join('')}</div>
+    <div class="grid grid-cols-3 gap-1.5">${MOODS.map(([k, l]) => `<button type="button" onclick="window.vxSet('mood','${vxJ(k)}')" class="py-2 rounded-xl text-[11px] font-bold border ${jd.mood === k ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-gray-500 border-gray-300'}">${l}</button>`).join('')}</div>
     ${fld('jRole', '오늘 한 역할', jd.role, '예: 전위 레프트, 후반엔 후위 수비')}
     ${fld('jGood', '잘된 것', jd.good, '한 줄이면 충분해요')}
     ${fld('jImprove', '아쉬운 것', jd.improve, '한 줄이면 충분해요')}
@@ -1016,7 +1016,7 @@ window.vxCoachOpen = (id) => {
     ${j.next ? `<p class="text-xs mb-2"><strong>다음에 해볼 것</strong><br/>${lnEsc(j.next)}<br/>${tg(j.nextTags, 'bg-indigo-100 text-indigo-800')}</p>` : ''}
     ${(j.coachComments || []).map(c => `<p class="text-[11px] bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 mb-1">🧢 ${lnEsc(c.by)}: ${lnEsc(c.text)}</p>`).join('')}
     <textarea id="vxCmt" rows="3" placeholder="코멘트를 남기면 작성자만 볼 수 있어요" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs mt-2"></textarea>
-    <div class="flex gap-2 mt-3"><button onclick="window.vxClose()" class="w-1/2 bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl text-xs">닫기</button><button onclick="window.vxCoachSend('${j.id}')" class="w-1/2 bg-indigo-950 text-white font-bold py-2.5 rounded-xl text-xs">코멘트 등록</button></div>`);
+    <div class="flex gap-2 mt-3"><button onclick="window.vxClose()" class="w-1/2 bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl text-xs">닫기</button><button onclick="window.vxCoachSend('${vxJ(j.id)}')" class="w-1/2 bg-indigo-950 text-white font-bold py-2.5 rounded-xl text-xs">코멘트 등록</button></div>`);
 };
 window.vxCoachSend = async (id) => {
   const text = document.getElementById('vxCmt').value.trim();
@@ -1077,7 +1077,7 @@ function renderCoach(app) {
         return `<div class="v2-entry">
           <span class="v2-date t-${k}" style="width:48px"><b style="font-size:20px">${d.getDate()}</b><small>${typeShort[k]}</small></span>
           <span class="min-w-0 flex-1"><span class="block text-sm font-bold truncate">${lnEsc(e.title)}</span><span class="flex items-center gap-1.5 mt-1"><span class="v2-tag ${st[1]}">${st[0]}</span><span class="text-xs v2-mut">${d.getMonth() + 1}/${d.getDate()} ${e.time || ''}</span></span></span>
-          <button onclick="window.openLineupEditor('${e.id}')" class="v2-btn ${l ? '' : 'is-red'}" style="min-height:40px">${l ? '수정' : '작성'}</button>
+          <button onclick="window.openLineupEditor('${vxJ(e.id)}')" class="v2-btn ${l ? '' : 'is-red'}" style="min-height:40px">${l ? '수정' : '작성'}</button>
         </div>`; }).join('')}
       ${startList.length ? `<p class="text-[13px] font-black mt-3 mb-2 pt-3" style="border-top:1px solid var(--vg-line)">선발 횟수 <span class="text-xs font-medium v2-mut">공개된 엔트리 기준</span></p>
         <div class="flex flex-col gap-1.5">${startList.slice(0, 12).map(([n, c]) => `<div class="v2-starter"><span class="truncate">${lnEsc(n)}</span><span class="v2-meter"><span style="width:${maxStart ? Math.round(c / maxStart * 100) : 0}%"></span></span><span class="v2-num">${c}</span></div>`).join('')}</div>` : ''}
@@ -1098,7 +1098,7 @@ function renderCoach(app) {
       </div>` : ''}
       ${shared.length === 0 ? '<div class="v2-empty"><p>회원이 일지를 쓰고 코치 공유를 켜면 여기에 모여요.</p></div>' : ''}
       ${[...unreplied, ...shared.filter(j => (j.coachComments || []).length)].slice(0, coachJLimit).map(j => { const done = (j.coachComments || []).length;
-        return `<button onclick="window.vxCoachOpen('${j.id}')" class="v2-row" style="display:block">
+        return `<button onclick="window.vxCoachOpen('${vxJ(j.id)}')" class="v2-row" style="display:block">
           <span class="flex items-center gap-1.5 text-sm font-bold">${lnEsc(j.author)}<span class="text-xs font-medium v2-mut">${(j.date || '').substring(5)}</span><span class="v2-tag ml-auto ${done ? 'is-soft' : 'is-red'}">${done ? '코멘트 완료' : '코멘트 필요'}</span></span>
           <span class="block text-[13px] v2-mut mt-1 truncate">${lnEsc(j.improve || j.good || j.next || '')}</span>
         </button>`; }).join('')}

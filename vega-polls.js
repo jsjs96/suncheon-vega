@@ -101,7 +101,7 @@ function rowHTML(p) {
     ? `${ev ? md(ev.date) + ' · ' : ''}참가 ${(t['참가'] || []).length}명 · ${open ? '마감 ' + md(p.date) : '마감됨'}`
     : `${cnt}명 참여 · ${open ? '마감 ' + md(p.date) : '마감됨'}`;
   const act = need ? '<span class="vp-act is-go">투표하기</span>' : (mine.length ? `<span class="vp-act">내 선택: ${esc(mine.join(', '))}</span>` : (open ? '<span class="vp-act">보기</span>' : '<span class="vp-act">결과 보기</span>'));
-  return `<button class="vp-row ${need ? 'is-need' : ''} ${open ? '' : 'is-done'}" onclick="vpOpen('${p.id}')">
+  return `<button class="vp-row ${need ? 'is-need' : ''} ${open ? '' : 'is-done'}" onclick="vpOpen('${vxJ(p.id)}')">
     <span class="vp-tag ${tagCls}">${tag}</span>
     <span class="vp-main"><span class="vp-t">${esc(p.title)}</span><span class="vp-s">${sub}</span></span>${act}</button>`;
 }
@@ -142,7 +142,7 @@ function eventBoxHTML(evt) {
   const p = pollOfEvent(evt.id);
   if (!p) {
     if (!isAdmin() || evt.type === 'regular' || V.isPast(evt)) return '';
-    return `<div class="vp-evt"><button class="vp-btn is-ink" style="width:100%" onclick="vpEventPoll('${evt.id}')">참가 투표 받기</button></div>`;
+    return `<div class="vp-evt"><button class="vp-btn is-ink" style="width:100%" onclick="vpEventPoll('${vxJ(evt.id)}')">참가 투표 받기</button></div>`;
   }
   const t = tally(p), open = isOpen(p), mine = myPick(p)[0] || '', u = U();
   const nv = notVoted(p);
@@ -157,7 +157,7 @@ function eventBoxHTML(evt) {
       <div class="vx-stat"><span class="vx-stat-n">${nv.length}</span><span class="vx-stat-l">미투표</span></div>
     </div>
     ${need ? `<p class="vx-board-nudge" style="margin-top:12px">아직 투표 안 하셨어요. 지금 ${t['참가'].length}명이 참가를 눌렀어요.</p>` : '<div style="height:12px"></div>'}
-    ${u && open ? `<div class="vx-vote-row">${EVT_OPTS.map(o => `<button onclick="vpVote('${p.id}','${o}')" aria-pressed="${mine === o}" class="vx-vote-btn ${mine === o ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[o] : ''}">${o}</button>`).join('')}</div>`
+    ${u && open ? `<div class="vx-vote-row">${EVT_OPTS.map(o => `<button onclick="vpVote('${vxJ(p.id)}','${vxJ(o)}')" aria-pressed="${mine === o}" class="vx-vote-btn ${mine === o ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[o] : ''}">${o}</button>`).join('')}</div>`
       : (!u ? '<button onclick="window.openLoginModal()" class="vx-vote-btn is-on is-yes" style="width:100%">로그인하고 투표하기</button>' : '')}
     <div style="margin-top:12px;font-size:12px;line-height:1.7">
       ${EVT_OPTS.map(o => t[o].length ? `<p style="margin:0;color:#a1a1aa">${o} (${t[o].length})</p><p style="margin:0 0 6px;color:#e4e4e7">${t[o].map(esc).join(' · ')}</p>` : '').join('')}
@@ -168,9 +168,9 @@ function eventBoxHTML(evt) {
 function staffHTML(p) {
   return `<div class="vp-staff"><p>${isAdmin() ? '운영진' : '만든 사람'}에게만 보여요</p>
     <div style="display:flex;gap:8px">
-      ${isOpen(p) ? `<button class="vp-btn is-ink" onclick="vpNudge('${p.id}')">독려 복사</button>` : ''}
-      <button class="vp-btn is-line-red" onclick="vpClose('${p.id}', ${p.closed ? 'false' : 'true'})">${p.closed ? '다시 열기' : '지금 마감'}</button>
-      <button class="vp-btn" onclick="vpDelete('${p.id}')">삭제</button>
+      ${isOpen(p) ? `<button class="vp-btn is-ink" onclick="vpNudge('${vxJ(p.id)}')">독려 복사</button>` : ''}
+      <button class="vp-btn is-line-red" onclick="vpClose('${vxJ(p.id)}', ${p.closed ? 'false' : 'true'})">${p.closed ? '다시 열기' : '지금 마감'}</button>
+      <button class="vp-btn" onclick="vpDelete('${vxJ(p.id)}')">삭제</button>
     </div></div>`;
 }
 function paintEvent() {
@@ -226,7 +226,7 @@ function pollHTML(p) {
         const on = mine.includes(o), n = t[o].length;
         const inner = `<span class="vp-opt-top"><span>${on ? '✓ ' : ''}${esc(o)}</span><span>${n}표</span></span>
           <span class="vp-bar"><span style="width:${Math.round(n / total * 100)}%"></span></span>${names(t[o])}`;
-        return (u && open) ? `<button class="vp-opt ${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="vpVote('${p.id}', ${i})">${inner}</button>`
+        return (u && open) ? `<button class="vp-opt ${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="vpVote('${vxJ(p.id)}', ${i})">${inner}</button>`
           : `<div class="vp-opt ${on ? 'is-on' : ''}">${inner}</div>`;
       }).join('')}
     </div>

@@ -1,0 +1,33 @@
+# 매일 Firebase 데이터를 자동으로 백업해요. 운영진이 할 일은 없어요.
+# - 백업 파일은 암호화돼 있어요 (저장소가 공개라서). 암호는 저장소 Secrets에만 있어요.
+# - 백업은 30일 동안 보관돼요. Actions 탭 → '자동 백업' → 원하는 날짜를 눌러 보면 맨 아래에 파일이 있어요.
+# - 되살리기는 '데이터 되살리기'를 쓰세요.
+name: 자동 백업
+
+on:
+  schedule:
+    # 매일 한국 시간 새벽 4시 17분 (= UTC 19:17)
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-package-lock firebase-admin@12
+      - run: node scripts/backup.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+          BACKUP_DIR: backup-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vega-backup
+          path: backup-out/*.enc
+          retention-days: 30
+          if-no-files-found: error
