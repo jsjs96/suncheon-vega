@@ -119,9 +119,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Black+Han+Sans&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="vega-theme.css?v=37">
+  <link rel="stylesheet" href="vega-theme.css?v=38">
   <!-- Tailwind 빌드 결과 (기존 CDN과 같은 v3.4.17, 같은 위치=head 맨 끝). 새 클래스를 쓰면 다시 빌드해야 합니다 -->
-  <link rel="stylesheet" href="vega-tw.css?v=37">
+  <link rel="stylesheet" href="vega-tw.css?v=38">
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-900 pb-24 md:pb-8">
 
@@ -1836,7 +1836,7 @@
       showToast('백업 파일을 만드는 중이에요...', 3500);
       try {
         const out = { exportedAt: new Date().toISOString(), note: season ? '순천 VEGA 한 해 마감 전체 백업 (회원 비밀번호와 익명 건의사항 작성자 정보는 포함하지 않음)' : '순천 VEGA 백업 (회원 비밀번호와 익명 건의사항 작성자 정보, 회원 개인 일지는 포함하지 않음)' };
-        for (const c of ['members', 'events', 'regularVotes', 'reactions', 'posts', 'comments', 'suggestions', 'lineups', ...(season ? ['journals', 'trainingPlans'] : [])]) {
+        for (const c of ['members', 'events', 'regularVotes', 'polls', 'reactions', 'posts', 'comments', 'suggestions', 'lineups', ...(season ? ['journals', 'trainingPlans'] : [])]) {
           const s = await getDocs(collection(db, c));
           out[c] = s.docs.map(d => {
             const o = plainDoc({ id: d.id, ...d.data() });
@@ -1860,8 +1860,8 @@
     const SEASON_KEEP = (p) => p.category === '영상게시판' || p.category === '공지사항';
     async function seasonPlan(cut) {
       const all = async (c) => (await getDocs(collection(db, c))).docs;
-      const [posts, comments, events, votes, reacts, sugg, lineups, journals, plans] = await Promise.all(
-        ['posts', 'comments', 'events', 'regularVotes', 'reactions', 'suggestions', 'lineups', 'journals', 'trainingPlans'].map(all));
+      const [posts, comments, events, votes, reacts, sugg, lineups, journals, plans, polls] = await Promise.all(
+        ['posts', 'comments', 'events', 'regularVotes', 'reactions', 'suggestions', 'lineups', 'journals', 'trainingPlans', 'polls'].map(all));
       const before = (d) => !!d && String(d) < cut;
       const delPosts = posts.filter(d => !SEASON_KEEP(d.data()) && before(d.data().date));
       const delPostIds = new Set(delPosts.map(d => d.id));
@@ -1871,6 +1871,7 @@
         comments: comments.filter(d => { const pid = String(d.data().postId || ''); return delPostIds.has(pid) || !livePostIds.has(pid); }),
         events: events.filter(d => before(d.data().date)),
         regularVotes: votes.filter(d => d.id < cut),
+        polls: polls.filter(d => before(d.data().date)),
         reactions: reacts.filter(d => d.id < cut),
         suggestions: sugg.filter(d => before(d.data().date) || !d.data().date),
         lineups: lineups.filter(d => before(d.data().date)),
@@ -1878,7 +1879,7 @@
         trainingPlans: plans
       };
     }
-    const SEASON_LABEL = { events: '일정', regularVotes: '정기운동 투표·게스트', reactions: '운동 만족도', posts: '게시글(공지·영상 제외)', comments: '댓글', suggestions: '익명 건의사항', lineups: '엔트리', journals: '회원 일지', trainingPlans: '훈련 계획' };
+    const SEASON_LABEL = { events: '일정', regularVotes: '정기운동 투표·게스트', polls: '일정·자유 투표', reactions: '운동 만족도', posts: '게시글(공지·영상 제외)', comments: '댓글', suggestions: '익명 건의사항', lineups: '엔트리', journals: '회원 일지', trainingPlans: '훈련 계획' };
     window.vxNewSeason = async () => {
       if (!currentUser || currentUser.role !== 'admin') return alert('운영진만 가능합니다.');
       const el = document.getElementById('vxSeasonCut');
@@ -1925,11 +1926,11 @@
       if (!currentUser || currentUser.role !== 'admin') return alert('정리는 운영진만 가능합니다.');
       if (Date.now() - Number(localStorage.getItem('vxBackupAt') || 0) > 7 * 86400000) return alert('먼저 "백업 다운로드"를 해 주세요. (최근 7일 안에 백업한 경우에만 정리할 수 있어요)');
       const cut = cutoffDate();
-      if (!confirm(`${cut} 이전의 일정·투표·후기·게시글(영상게시판 제외)·댓글·건의사항·엔트리·회원 일지를 완전히 삭제합니다.\n삭제 후에는 되돌릴 수 없어요. 진행할까요?`)) return;
+      if (!confirm(`${cut} 이전의 일정·투표(일정·자유 투표 포함)·후기·게시글(영상게시판 제외)·댓글·건의사항·엔트리·회원 일지를 완전히 삭제합니다.\n삭제 후에는 되돌릴 수 없어요. 진행할까요?`)) return;
       showToast('정리하는 중이에요...', 4000);
       try {
         let n = 0;
-        for (const [c, byId] of [['posts', 0], ['comments', 0], ['events', 0], ['suggestions', 0], ['lineups', 0], ['journals', 0], ['regularVotes', 1], ['reactions', 1]]) {
+        for (const [c, byId] of [['posts', 0], ['comments', 0], ['events', 0], ['suggestions', 0], ['lineups', 0], ['journals', 0], ['polls', 0], ['regularVotes', 1], ['reactions', 1]]) {
           const s = await getDocs(query(collection(db, c), byId ? where(documentId(), '<', cut) : where('date', '<', cut)));
           const targets = s.docs.filter(d => !(c === 'posts' && d.data().category === '영상게시판'));
           for (let i = 0; i < targets.length; i += 20) await Promise.all(targets.slice(i, i + 20).map(d => deleteDoc(d.ref)));
@@ -4274,7 +4275,7 @@
     const XL_COLS = ['이름', '역할', '배번', '가입일', '비밀번호'];
     const XL_ROLE_IN = { '운영진': 'admin', 'admin': 'admin', '일반회원': 'member', '회원': 'member', '일반': 'member', 'member': 'member', '쉼회원': 'rest', '휴식': 'rest', '쉼': 'rest', 'rest': 'rest', '코치': 'coach', 'coach': 'coach' };
     let xlPending = null;
-    const xlLib = () => import('./vega-xlsx.js?v=37');
+    const xlLib = () => import('./vega-xlsx.js?v=38');
     function xlDate(v) {
       if (v && typeof v === 'object' && 'n' in v) {   /* 엑셀 날짜 숫자 → 2026-08-09 */
         const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v.n) * 86400000);
@@ -4541,7 +4542,7 @@
       pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
-    import('./vega-extras.js?v=37').catch(e => console.error(e)).finally(() => import('./vega-more.js?v=37'));
+    import('./vega-extras.js?v=38').catch(e => console.error(e)).finally(() => import('./vega-more.js?v=38').catch(e => console.error(e)).finally(() => import('./vega-polls.js?v=38')));
   </script>
   <script>
     /* PWA: 서비스 워커 등록 + 설치 버튼용 이벤트 보관 */
