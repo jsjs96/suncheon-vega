@@ -1,0 +1,32 @@
+# 앱 자동 시험: 파일을 올릴 때마다(그리고 Actions에서 직접 눌러도) 주요 기능이 깨지지 않았는지 확인해요.
+# 실제 Firebase에는 접속하지 않아요 (tests/fake-firestore.js 가짜 저장소 사용).
+name: 앱 자동 시험
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 시험 도구 설치
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: 시험 실행
+        working-directory: tests
+        run: SHOTS=1 node run.js
+      - name: 화면 사진 저장
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-screens
+          path: tests/shots
+          if-no-files-found: ignore

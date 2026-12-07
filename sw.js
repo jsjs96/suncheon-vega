@@ -1,9 +1,10 @@
 /* VEGA 서비스 워커: 오프라인 캐시(최신 화면 우선) + 투표 알림(푸시) 받기.
-   [개선] 파일을 고쳐 올릴 때마다 아래 CACHE 숫자를 하나 올려 주세요 (예: vega-v6) → 설치 앱도 바로 새 버전으로 바뀝니다.
+   버전이 바뀌면(index.html의 VEGA_V) 설치 앱도 바로 새 버전으로 바뀝니다.
    [개선] 인터넷이 느릴 때 4초 넘게 응답이 없으면 저장된 화면을 먼저 보여 주고, 새 파일은 뒤에서 받아 둡니다. */
-const CACHE = 'vega-v38';
-/* [수정] index.html의 ?v= 숫자와 같게 맞춰 주세요 (예전 디자인 파일이 남아 화면이 깨지는 문제 방지) */
-const V = '38';
+/* [변경] 버전 숫자는 index.html 맨 위 window.VEGA_V 한 곳에서만 바꿔요.
+   index.html이 'sw.js?v=숫자'로 등록하므로, 여기서는 그 숫자를 읽어서 써요. 이 파일은 고칠 필요 없어요. */
+const V = new URL(self.location.href).searchParams.get('v') || '0';
+const CACHE = 'vega-v' + V;
 const PRECACHE = ['./', 'vega-theme.css?v=' + V, 'vega-tw.css?v=' + V, 'vega-extras.js?v=' + V, 'vega-more.js?v=' + V, 'vega-polls.js?v=' + V, 'icon-192.png', 'logo-w.png', 'logo-mark-w.png'];
 const SLOW_MS = 4000;
 

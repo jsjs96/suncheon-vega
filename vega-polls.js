@@ -310,14 +310,14 @@ async function addEventPoll(evt, deadline) {
   });
 }
 const defaultDeadline = (evt) => { const d = dayShift(evt.date, -1); return d < today() ? evt.date : d; };
-window.vpEventPoll = async (eventId) => {
+/* 일정 상세 창의 '참가 투표 받기' → 그 일정이 골라진 '새 투표 만들기' 창 (마감일은 달력에서 골라요) */
+window.vpEventPoll = (eventId) => {
   if (!isAdmin()) return;
+  window.vpCreate();
+  if (!draft) return;
   const evt = (S.events || []).find(e => String(e.id) === String(eventId)); if (!evt) return;
-  const dl = prompt(`참가 투표 마감일을 적어 주세요 (예: ${defaultDeadline(evt)})\n마감일 밤 12시까지 투표할 수 있어요.`, defaultDeadline(evt));
-  if (dl === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dl.trim())) return alert('마감일을 2026-12-20 같은 모양으로 적어 주세요.');
-  try { await addEventPoll(evt, dl.trim()); V.showToast('참가 투표를 열었어요'); }
-  catch (e) { console.error(e); alert('투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+  draft.kind = 'event'; draft.eventId = String(evt.id); draft.evDeadline = defaultDeadline(evt);
+  paintCreate();
 };
 
 /* ---------- 새 투표 만들기 창 ---------- */
@@ -335,7 +335,7 @@ function createHTML() {
     return head + `<p class="vp-note">대회·친선전·회식 같은 일정을 고르면 참가·불참·미정 투표가 만들어져요. 일정 상세 창에서 투표하고 명단을 볼 수 있어요.</p>
       ${evs.length ? `<label class="vp-field">일정
         <select id="vpEvSel" class="vp-in" onchange="vpDraft('eventId', this.value)">${evs.map(e => `<option value="${e.id}" ${String(d.eventId) === String(e.id) ? 'selected' : ''}>${md(e.date)} ${esc(TYPE_NAME[e.type] || '')} · ${esc(e.title || '')}</option>`).join('')}</select></label>
-      <label class="vp-field">마감일 <input type="date" id="vpEvDl" class="vp-in" value="${esc(d.evDeadline || '')}" onchange="vpDraft('evDeadline', this.value)"></label>
+      <label class="vp-field">마감일 <input type="date" id="vpEvDl" class="vp-in" min="${today()}" value="${esc(d.evDeadline || '')}" onchange="vpDraft('evDeadline', this.value)"></label>
       <button class="vp-btn is-red" style="width:100%;min-height:48px;font-size:15px" onclick="vpSubmit()">투표 올리기</button>`
       : '<p class="vp-note">투표를 열 수 있는 일정이 없어요. 캘린더에서 대회·친선전 같은 일정을 먼저 추가해 주세요.</p>'}`;
   }
@@ -349,7 +349,7 @@ function createHTML() {
     <div class="vp-note" style="display:flex;flex-direction:column;gap:2px">
       <label class="vp-chk"><input type="checkbox" ${d.multi ? 'checked' : ''} onchange="vpDraftQuiet('multi', this.checked)"> 여러 개 고를 수 있게</label>
       <label class="vp-chk"><input type="checkbox" ${d.showNames ? 'checked' : ''} onchange="vpDraftQuiet('showNames', this.checked)"> 누가 뭘 골랐는지 보이기</label>
-      <label class="vp-chk">마감일 <input type="date" class="vp-in" style="width:auto;min-height:36px" value="${esc(d.deadline)}" onchange="vpDraftQuiet('deadline', this.value)"></label>
+      <label class="vp-chk">마감일 <input type="date" class="vp-in" min="${today()}" style="width:auto;min-height:36px" value="${esc(d.deadline)}" onchange="vpDraftQuiet('deadline', this.value)"></label>
     </div>
     <button class="vp-btn is-red" style="width:100%;min-height:48px;font-size:15px" onclick="vpSubmit()">투표 올리기</button>`;
 }
@@ -380,7 +380,7 @@ window.vpSubmit = async () => {
       if (!isAdmin()) return;
       const evt = (S.events || []).find(e => String(e.id) === String(d.eventId));
       if (!evt) return alert('일정을 골라 주세요.');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.evDeadline || '')) return alert('마감일을 골라 주세요.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.evDeadline || '') || d.evDeadline < today()) return alert('마감일을 오늘이나 그 뒤로 골라 주세요.');
       await addEventPoll(evt, d.evDeadline);
     } else {
       const title = (d.title || '').trim();
