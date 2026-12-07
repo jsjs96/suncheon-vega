@@ -10,7 +10,7 @@ function modal(html) {
 }
 const hd = (t) => `<div class="flex justify-between items-center mb-3"><h3 class="text-sm font-black text-gray-900">${t}</h3><button onclick="vmClose()" class="text-gray-400 text-lg px-2">✕</button></div>`;
 const btn = 'bg-indigo-950 text-white text-xs font-bold px-3 py-2 rounded-xl';
-const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('복사했어요. 단톡방에 붙여넣으세요', 3000); } catch (e) { prompt('아래 문구를 복사해 주세요', text); } };
+const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('복사했어요. 단톡방에 붙여넣으세요', 3000); } catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); } };
 
 /* ---------- 월간 리포트 · 연말 결산 ---------- */
 const POSITIVE = ['🔥', '😆', '💪'];

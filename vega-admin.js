@@ -257,7 +257,7 @@ window.vxAdmCopyPush = async () => {
   if (!names.length) { V.showToast('모두 알림을 켰어요'); return; }
   const text = `[순천 VEGA 앱 안내]\n🔔 투표 알림을 켜 주세요:\n${names.join(', ')}\n\n앱 → 나의 정보 → 투표 알림 받기 켜기\n(아이폰은 홈 화면에 추가한 앱에서만 돼요)`;
   try { await navigator.clipboard.writeText(text); V.showToast('안내 문구를 복사했어요. 단톡방에 붙여넣으세요', 3500); }
-  catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+  catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); }
 };
 
 /* ---------- 회원 ---------- */
@@ -321,7 +321,7 @@ window.vxAdmRow = (name) => { vxAdmOpenRow = vxAdmOpenRow === name ? '' : name; 
 window.vxAdmCopyOne = async (name) => {
   const V = window.__vega;
   const text = `${name}님, 순천 VEGA 앱에서 투표 알림을 켜 주세요 🙏\n앱 → 나의 정보 → 투표 알림 받기\n정기운동 날 투표를 안 했을 때만 알려 드려요.`;
-  try { await navigator.clipboard.writeText(text); V.showToast('안내 문구를 복사했어요', 2500); } catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+  try { await navigator.clipboard.writeText(text); V.showToast('안내 문구를 복사했어요', 2500); } catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); }
 };
 
 /* ---------- 카드 배치 ---------- */
@@ -533,7 +533,7 @@ function vxAdmLayout(root, cards) {
        초기화된 회원은 다음 로그인 시 비밀번호 변경 창이 강제로 표시됩니다. */
     window.handleResetPassword = async (name) => {
       if (!V.user() || V.user().role !== 'admin') return alert('비밀번호 초기화는 운영진만 가능합니다.');
-      if (!confirm(`'${name}' 회원의 비밀번호를 초기값(0000)으로 초기화하시겠습니까?`)) return;
+      if (!await vxConfirm(`'${name}' 회원의 비밀번호를 초기값(0000)으로 초기화하시겠습니까?`)) return;
 
       const member = sampleData.members.find(m => m.name === name);
       const docId = member ? member.id : name;
@@ -549,7 +549,7 @@ function vxAdmLayout(root, cards) {
     };
 
     window.handleDeleteMember = async (id) => {
-      if(confirm('이 회원을 삭제하시겠습니까?')) {
+      if(await vxConfirm('이 회원을 삭제하시겠습니까?')) {
         await deleteDoc(doc(db, "members", id));
         bumpMembers();
         alert('삭제되었습니다.');
@@ -623,14 +623,14 @@ function vxAdmLayout(root, cards) {
     };
 
     window.handleDeleteEvent = async (id) => {
-      if(confirm('이 일정을 삭제하시겠습니까?')) {
+      if(await vxConfirm('이 일정을 삭제하시겠습니까?')) {
         await deleteDoc(doc(db, "events", String(id)));
         alert('삭제되었습니다.');
       }
     };
 
     window.deleteSuggestion = async (id) => {
-      if(confirm('건의사항을 삭제하시겠습니까?')) {
+      if(await vxConfirm('건의사항을 삭제하시겠습니까?')) {
         await deleteDoc(doc(db, "suggestions", String(id)));
         alert('삭제되었습니다.');
       }

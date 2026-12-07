@@ -357,12 +357,12 @@ function lineupLoadHTML(L) {
   </div>`;
 }
 window.lineupLoadToggle = () => { if (!lineupDraft) return; syncLineupInputs(); lineupDraft._loadOpen = !lineupDraft._loadOpen; renderLineupEditor(); };
-window.lineupLoadFrom = (id) => {
+window.lineupLoadFrom = async (id) => {
   const L = lineupDraft; if (!L) return;
   const src = (sampleData.lineups || []).find(l => String(l.id) === String(id));
   if (!src) return;
   syncLineupInputs();
-  if ((L.placed.length || L.bench.length) && !confirm('지금 배치한 선수는 지우고, 고른 엔트리로 바꿀까요?')) return;
+  if ((L.placed.length || L.bench.length) && !await vxConfirm('지금 배치한 선수는 지우고, 고른 엔트리로 바꿀까요?')) return;
   L.placed = (src.placed || []).map(p => ({ ...p }));
   L.bench = [...(src.bench || [])];
   L.serveOrder = [...(src.serveOrder || [])];
@@ -476,8 +476,8 @@ function renderLineupEditor() {
     removeFromLineup(D, D._selected);
     D.placed.push({
       name: D._selected,
-      x: lnClampPct((px - rect.left) / rect.width * 100),
-      y: lnClampPct((py - rect.top) / rect.height * 100)
+      x: lnClampPct((ev.clientX - rect.left) / rect.width * 100),
+      y: lnClampPct((ev.clientY - rect.top) / rect.height * 100)
     });
     D._selected = null;
     renderLineupEditor();
@@ -619,8 +619,8 @@ function onLineupUp(ev) {
     const rect = document.getElementById('lineupCourt').getBoundingClientRect();
     L.placed.push({
       name: d.name,
-      x: lnClampPct((px - rect.left) / rect.width * 100),
-      y: lnClampPct((py - rect.top) / rect.height * 100)
+      x: lnClampPct((ev.clientX - rect.left) / rect.width * 100),
+      y: lnClampPct((ev.clientY - rect.top) / rect.height * 100)
     });
   } else if (zone === 'bench') {
     L.bench.push(d.name);
@@ -693,14 +693,14 @@ window.saveLineup = async (status) => {
 
   if (status === 'published') {
     if (L.placed.length === 0) return alert('코트에 선수를 배치해 주세요.');
-    if (L.placed.length !== LINEUP_COURT_SIZE && !confirm(`코트에 ${L.placed.length}명이 배치되어 있습니다 (${LINEUP_COURT_SIZE}명이 아님).\n그대로 공개할까요?`)) return;
+    if (L.placed.length !== LINEUP_COURT_SIZE && !await vxConfirm(`코트에 ${L.placed.length}명이 배치되어 있습니다 (${LINEUP_COURT_SIZE}명이 아님).\n그대로 공개할까요?`)) return;
 
     const evt = sampleData.events.find(e => String(e.id) === String(L.eventId));
     if (evt && evt.type === 'regular') {
       const votes = sampleData.regularVotesByDate[evt.date] || {};
       const notAttend = [...L.placed.map(p => p.name), ...L.bench]
         .filter(n => !(L.guests || []).includes(n) && votes[n] !== '참가');
-      if (notAttend.length > 0 && !confirm(`참가로 투표하지 않은 인원이 포함되어 있습니다:\n${notAttend.join(', ')}\n\n그대로 공개할까요?`)) return;
+      if (notAttend.length > 0 && !await vxConfirm(`참가로 투표하지 않은 인원이 포함되어 있습니다:\n${notAttend.join(', ')}\n\n그대로 공개할까요?`)) return;
     }
   }
 
@@ -736,7 +736,7 @@ window.saveLineup = async (status) => {
 
 window.deleteLineup = async () => {
   if (!canEditLineup() || !lineupDraft) return;
-  if (!confirm('이 엔트리를 삭제하시겠습니까?')) return;
+  if (!await vxConfirm('이 엔트리를 삭제하시겠습니까?')) return;
   try {
     await deleteDoc(doc(db, "lineups", String(lineupDraft.eventId)));
     window.closeLineupModal();
@@ -997,7 +997,7 @@ window.vxJournalSave = async () => {
   } catch (e) { console.error(e); alert('저장 중 오류가 발생했습니다.'); }
 };
 window.vxJournalDel = async () => {
-  if (!jd || !jd.id || !confirm('이 일지를 삭제하시겠습니까?')) return;
+  if (!jd || !jd.id || !await vxConfirm('이 일지를 삭제하시겠습니까?')) return;
   try { await deleteDoc(doc(db, 'journals', jd.id)); window.vxClose(); } catch (e) { alert('삭제 중 오류가 발생했습니다.'); }
 };
 
@@ -1198,7 +1198,7 @@ window.vxCopyStatusGuide = async () => {
   if (needInstall.length) text += '📲 앱 설치 후 새 앱으로 접속이 필요한 분:\n' + needInstall.join(', ') + '\n주소: https://jsjs96.github.io/suncheon-vega/\n홈 화면에 추가 → 설치한 앱을 열어 로그인\n';
   if (needPush.length) text += (needInstall.length ? '\n' : '') + '🔔 투표 알림을 켜 주세요:\n' + needPush.join(', ') + '\n앱 → 나의 정보 → 투표 알림 받기 켜기\n';
   try { await navigator.clipboard.writeText(text); showToast('안내 문구를 복사했어요. 단톡방에 붙여넣으세요', 3500); }
-  catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+  catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); }
 };
 
 function inject() {

@@ -281,18 +281,18 @@ window.vpNudge = async (id) => {
   if (!nv.length) return V.showToast('모두 투표했어요 👍');
   const text = `[VEGA 투표] ${p.title}\n마감 ${md(p.date)}까지 투표 부탁드려요!\n아직 안 하신 분: ${nv.join(', ')}\n${location.origin}${location.pathname}`;
   try { await navigator.clipboard.writeText(text); V.showToast('독려 문구를 복사했어요. 단톡방에 붙여 넣어 주세요'); }
-  catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+  catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); }
 };
 window.vpClose = async (id, close) => {
   const p = findPoll(id); if (!p || !canManage(p)) return;
   if (!close && String(p.date) < today()) return alert('마감일이 지난 투표예요. 다시 열 수 없어요.');
-  if (close && !confirm('이 투표를 지금 마감할까요? 마감하면 더 이상 투표할 수 없어요.')) return;
+  if (close && !await vxConfirm('이 투표를 지금 마감할까요? 마감하면 더 이상 투표할 수 없어요.')) return;
   try { await updateDoc(doc(db, 'polls', id), { closed: !!close }); p.closed = !!close; paintAll(); V.showToast(close ? '투표를 마감했어요' : '투표를 다시 열었어요'); }
   catch (e) { console.error(e); alert('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
 };
 window.vpDelete = async (id) => {
   const p = findPoll(id); if (!p || !canManage(p)) return;
-  if (!confirm(`'${p.title}' 투표를 삭제할까요? 투표 결과도 함께 지워져요.`)) return;
+  if (!await vxConfirm(`'${p.title}' 투표를 삭제할까요? 투표 결과도 함께 지워져요.`)) return;
   try {
     await deleteDoc(doc(db, 'polls', id));
     polls = polls.filter(x => x.id !== id); if (pastPolls) pastPolls = pastPolls.filter(x => x.id !== id);

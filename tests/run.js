@@ -133,13 +133,28 @@ const errors = [];
 
   /* ---------- 마감 · 지난 투표 ---------- */
   await a.click('#vpHome >> text=송년회 메뉴 정하기');
-  await a.click('#vpPollModal >> text=지금 마감'); await a.waitForTimeout(300);
+  await a.click('#vpPollModal >> text=지금 마감'); await a.waitForTimeout(200);
+  ok(await a.locator('.vxd').count() === 1 && (await a.locator('.vxd').textContent()).includes('마감할까요'), '확인 창이 앱 디자인으로 뜸');
+  await shot(a, 'dialog');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(300);
   ok((await a.locator('#vpPollModal').textContent()).includes('마감됨'), '투표 마감');
   await a.click('#vpPollModal [aria-label="닫기"]');
   await a.click('#vpHome >> text=지난 투표 보기'); await a.waitForTimeout(300);
   const past = await a.locator('#vpPastModal').textContent();
   ok(past.includes('송년회') && past.includes('유니폼'), '지난 투표 목록');
   const shared = await a.evaluate(() => window.__FAKE.polls);
+
+  /* ---------- 확인 창: 취소 · 알림 창 ---------- */
+  await a.evaluate(() => window.vpCloseModal('vpPastModal'));
+  const cancelled = await a.evaluate(async () => { const p = window.vxConfirm('시험: 삭제할까요?'); setTimeout(() => document.querySelector('.vxd-row button').click(), 50); return await p; });
+  ok(cancelled === false && await a.locator('.vxd').count() === 0, '확인 창에서 취소 누르면 아무것도 안 함');
+  await a.evaluate(() => { alert('첫 번째 안내'); alert('두 번째 안내'); }); await a.waitForTimeout(100);
+  ok((await a.locator('.vxd').textContent()).includes('첫 번째'), '알림 창이 앱 디자인으로 뜸');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(100);
+  ok((await a.locator('.vxd').textContent()).includes('두 번째'), '알림이 여러 개면 차례로 뜸');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(100);
+  const typed = await a.evaluate(async () => { const p = window.vxPrompt('입력 시험', ''); setTimeout(() => { const i = document.querySelector('.vxd input'); i.value = '초기화'; document.querySelector('.vxd .is-ok').click(); }, 50); return await p; });
+  ok(typed === '초기화', '입력 창 동작');
 
   /* ---------- 다른 탭 ---------- */
   for (const t of ['calendar', 'board', 'myinfo', 'coach', 'home']) { await a.evaluate((t) => window.switchTab(t), t); await a.waitForTimeout(300); }

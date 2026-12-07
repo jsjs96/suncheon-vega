@@ -7,6 +7,75 @@
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
   <script>window.VEGA_V = '39';</script>
+  <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
+       vxAlert(글) · await vxConfirm(글) → 참/거짓 · await vxPrompt(글, 기본값) → 글자 또는 null -->
+  <script>
+  (function () {
+    var queue = [], busy = false;
+    var css = '.vxd-wrap{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}'
+      + '.vxd{background:var(--vg-surface,#fff);color:var(--vg-text,#111113);border-radius:18px;width:100%;max-width:340px;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35);max-height:86vh;overflow-y:auto}'
+      + '.vxd p{margin:0;font-size:15px;line-height:1.55;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}'
+      + '.vxd textarea,.vxd input{width:100%;box-sizing:border-box;margin-top:12px;border:1px solid var(--vg-line-2,#d0d0d5);border-radius:10px;padding:10px;font-size:15px;font-family:inherit;background:var(--vg-surface,#fff);color:var(--vg-text,#111113)}'
+      + '.vxd-row{display:flex;gap:8px;margin-top:16px}'
+      + '.vxd-row button{flex:1;min-height:46px;border-radius:12px;font-size:15px;font-weight:800;font-family:inherit;border:1px solid var(--vg-line-2,#d0d0d5);background:transparent;color:var(--vg-text,#111113);cursor:pointer}'
+      + '.vxd-row .is-ok{background:#111113;border-color:#111113;color:#fff}'
+      + 'html.dark .vxd-row .is-ok{background:#f4f4f5;border-color:#f4f4f5;color:#111113}'
+      + '.vxd-row .is-ok.is-danger,html.dark .vxd-row .is-ok.is-danger{background:#D91920;border-color:#D91920;color:#fff}'
+      + '.vxd-row button:focus-visible{outline:2px solid #FFB61E;outline-offset:2px}';
+    function next() {
+      if (busy || !queue.length) return;
+      if (!document.body) { document.addEventListener('DOMContentLoaded', next, { once: true }); return; }
+      busy = true;
+      var job = queue.shift();
+      if (!document.getElementById('vxdCss')) { var st = document.createElement('style'); st.id = 'vxdCss'; st.textContent = css; document.head.appendChild(st); }
+      var prevFocus = document.activeElement;
+      var wrap = document.createElement('div'); wrap.className = 'vxd-wrap';
+      var box = document.createElement('div'); box.className = 'vxd'; box.setAttribute('role', job.type === 'alert' ? 'alertdialog' : 'dialog'); box.setAttribute('aria-modal', 'true');
+      var msg = document.createElement('p'); msg.id = 'vxdMsg'; msg.textContent = String(job.msg == null ? '' : job.msg); box.setAttribute('aria-describedby', 'vxdMsg');
+      box.appendChild(msg);
+      var field = null;
+      if (job.type === 'prompt') {
+        var long = String(job.def || '').length > 40 || /\n/.test(String(job.def || ''));
+        field = document.createElement(long ? 'textarea' : 'input'); if (long) field.rows = 5;
+        field.value = job.def == null ? '' : String(job.def); field.setAttribute('aria-label', '입력');
+        box.appendChild(field);
+      }
+      var row = document.createElement('div'); row.className = 'vxd-row';
+      var cancel = null;
+      if (job.type !== 'alert') { cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = '취소'; row.appendChild(cancel); }
+      var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'is-ok';
+      ok.textContent = job.type === 'alert' ? '확인' : (job.okText || (job.danger ? '삭제' : '확인'));
+      if (job.danger) ok.classList.add('is-danger');
+      row.appendChild(ok); box.appendChild(row); wrap.appendChild(box); document.body.appendChild(wrap);
+      function done(v) {
+        wrap.remove(); busy = false;
+        try { if (prevFocus && prevFocus.focus && document.body.contains(prevFocus)) prevFocus.focus({ preventScroll: true }); } catch (e) {}
+        job.resolve(v); next();
+      }
+      ok.onclick = function () { done(job.type === 'prompt' ? field.value : true); };
+      if (cancel) cancel.onclick = function () { done(job.type === 'prompt' ? null : false); };
+      wrap.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); done(job.type === 'prompt' ? null : job.type === 'alert' ? true : false); }
+        else if (e.key === 'Enter' && field && field.tagName === 'INPUT') { e.preventDefault(); ok.click(); }
+        else if (e.key === 'Tab') { var f = [].slice.call(box.querySelectorAll('button,input,textarea')); var i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      });
+      setTimeout(function () { if (field) { field.focus(); field.select && field.select(); } else ok.focus(); }, 30);
+    }
+    function ask(type, msg, def, opt) {
+      return new Promise(function (resolve) {
+        opt = opt || {};
+        var danger = opt.danger != null ? opt.danger : (type === 'confirm' && /삭제|지울|지웁|뺄까|초기화|로그아웃|취소하시/.test(String(msg)));
+        queue.push({ type: type, msg: msg, def: def, resolve: resolve, danger: danger, okText: opt.okText || (type === 'confirm' && /로그아웃/.test(String(msg)) ? '로그아웃' : (danger && !/삭제/.test(String(msg)) ? '확인' : '')) });
+        next();
+      });
+    }
+    window.vxAlert = function (msg) { return ask('alert', msg); };
+    window.vxConfirm = function (msg, opt) { return ask('confirm', msg, null, opt); };
+    window.vxPrompt = function (msg, def, opt) { return ask('prompt', msg, def, opt); };
+    /* 기존 alert() 는 모두 앱 디자인 창으로 (기다리지 않아도 되는 안내 글) */
+    window.alert = function (msg) { window.vxAlert(msg); };
+  })();
+  </script>
   <script>try{var d=localStorage.getItem('vxDark');if(d!=='0')document.documentElement.classList.add('dark');}catch(e){}</script>
   <!-- [추가] 글자 크기 설정을 화면이 그려지기 전에 적용 (깜빡임 방지) -->
   <script>try{var f=parseFloat(localStorage.getItem('vxFont')||'1');if(f>1){document.documentElement.classList.add('vx-fs');document.documentElement.style.setProperty('--vg-fs',String(f));}}catch(e){}</script>
@@ -823,7 +892,7 @@
 
       const votes = sampleData.regularVotesByDate[evt.date] || {};
       const attended = Object.values(votes).filter(v => v === '참가').length;
-      const ok = confirm(
+      const ok = await vxConfirm(
         `오늘(${evt.date}) ${evt.title}을(를) 종료하시겠습니까?\n\n` +
         `참가 ${attended}명 기준으로 출석률·순위·연속 출석에 바로 반영되고, 오늘 운동은 '다가오는 일정'에서 빠집니다.\n` +
         `(실제 출석과 다르면 먼저 관리자 페이지 → 정기운동의 '참가 명단 수동 수정'에서 고쳐 주세요)`
@@ -848,7 +917,7 @@
       const evt = sampleData.events.find(e => String(e.id) === String(eventId));
       if (!evt) return alert('일정을 찾을 수 없습니다.');
       if (evt.date !== getTodayString()) return alert('오늘 날짜의 정기운동만 종료를 취소할 수 있습니다.');
-      if (!confirm('운동 종료를 취소하시겠습니까?\n오늘 운동이 다시 \'진행 중\'이 되고, 출석 집계에서 빠집니다.')) return;
+      if (!await vxConfirm('운동 종료를 취소하시겠습니까?\n오늘 운동이 다시 \'진행 중\'이 되고, 출석 집계에서 빠집니다.')) return;
 
       try {
         await updateDoc(doc(db, "events", String(evt.id)), {
@@ -1927,10 +1996,10 @@
       const lines = Object.keys(SEASON_LABEL).filter(k => plan[k].length).map(k => `· ${SEASON_LABEL[k]} ${plan[k].length}건`);
       const total = Object.values(plan).reduce((a, b) => a + b.length, 0);
       if (!total) return alert(`${cut} 이전에 지울 기록이 없어요.`);
-      if (!confirm(`[내년으로 넘기기]\n${cut} 이전 기록을 모두 지웁니다.\n\n${lines.join('\n')}\n\n남는 것: 회원 명단, 공지사항, 영상게시판, ${cut}부터 잡힌 일정\n\n진행하면 먼저 전체 백업 파일을 내려받아요. 계속할까요?`)) return;
+      if (!await vxConfirm(`[내년으로 넘기기]\n${cut} 이전 기록을 모두 지웁니다.\n\n${lines.join('\n')}\n\n남는 것: 회원 명단, 공지사항, 영상게시판, ${cut}부터 잡힌 일정\n\n진행하면 먼저 전체 백업 파일을 내려받아요. 계속할까요?`)) return;
       const ok = await window.vxBackup(true);
       if (!ok) return;
-      const typed = prompt(`백업 파일이 내려받아졌는지 확인한 뒤,\n정말 지우려면 아래 칸에 '초기화'라고 입력하세요.\n(지운 뒤에는 되돌릴 수 없어요)`);
+      const typed = await vxPrompt(`백업 파일이 내려받아졌는지 확인한 뒤,\n정말 지우려면 아래 칸에 '초기화'라고 입력하세요.\n(지운 뒤에는 되돌릴 수 없어요)`);
       if ((typed || '').trim() !== '초기화') return showToast('취소했어요', 2000);
       showToast('새 시즌을 준비하는 중이에요... 창을 닫지 마세요', 8000);
       let n = 0, fail = 0;
@@ -1962,7 +2031,7 @@
       if (!currentUser || currentUser.role !== 'admin') return alert('정리는 운영진만 가능합니다.');
       if (Date.now() - Number(localStorage.getItem('vxBackupAt') || 0) > 7 * 86400000) return alert('먼저 "백업 다운로드"를 해 주세요. (최근 7일 안에 백업한 경우에만 정리할 수 있어요)');
       const cut = cutoffDate();
-      if (!confirm(`${cut} 이전의 일정·투표(일정·자유 투표 포함)·후기·게시글(영상게시판 제외)·댓글·건의사항·엔트리·회원 일지를 완전히 삭제합니다.\n삭제 후에는 되돌릴 수 없어요. 진행할까요?`)) return;
+      if (!await vxConfirm(`${cut} 이전의 일정·투표(일정·자유 투표 포함)·후기·게시글(영상게시판 제외)·댓글·건의사항·엔트리·회원 일지를 완전히 삭제합니다.\n삭제 후에는 되돌릴 수 없어요. 진행할까요?`)) return;
       showToast('정리하는 중이에요...', 4000);
       try {
         let n = 0;
@@ -2011,7 +2080,7 @@
       const evt = sampleData.events.find(e => e.type === 'regular' && e.date === remindDate);
       const text = `[순천 VEGA 투표 안내]\n${remindDate} ${evt ? evt.title + ' (' + (evt.time || '') + ')' : '정기운동'} 참석 여부를 아직 선택하지 않으셨어요.\n\n${pending.join(', ')}\n\n앱 홈에서 참가 / 불참 / 미정 중 선택해 주세요 🏐`;
       try { await navigator.clipboard.writeText(text); showToast('안내 문구를 복사했어요. 단톡방에 붙여넣으세요', 3500); }
-      catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+      catch (e) { vxPrompt('아래 문구를 복사해 주세요', text); }
     };
 
     /* 1~2월에 누르면 올해 1월 1일, 그 외에는 내년 1월 1일이 기본 기준 날짜 */
@@ -2212,8 +2281,8 @@
       }
     };
 
-    window.handleLogout = () => {
-      if(confirm("로그아웃 하시겠습니까?")) {
+    window.handleLogout = async () => {
+      if(await vxConfirm("로그아웃 하시겠습니까?")) {
         localStorage.removeItem('vega_user');
         sessionStorage.removeItem('vega_user');
         currentUser = null;
@@ -2832,7 +2901,7 @@
       const g = list.find(x => x.id === id);
       if (!g) return;
       if (!isAdminUser() && g.by !== currentUser.name) return;
-      if (!confirm(g.status === 'rejected' ? `거절 기록(${g.name})을 지울까요?` : `게스트 ${g.name}님을 명단에서 뺄까요?`)) return;
+      if (!await vxConfirm(g.status === 'rejected' ? `거절 기록(${g.name})을 지울까요?` : `게스트 ${g.name}님을 명단에서 뺄까요?`)) return;
       try { await saveGuests(dateKey, list.filter(x => x.id !== id)); }
       catch (err) { console.error(err); alert('저장에 실패했어요. 다시 시도해 주세요.'); }
     };
@@ -3267,7 +3336,7 @@
       if (!currentUser || currentUser.role !== 'admin') return alert('일정 삭제는 운영진만 가능합니다.');
       if (!currentViewingEventId) return;
       const targetId = currentViewingEventId;
-      if (!confirm('이 일정을 삭제하시겠습니까?')) return;
+      if (!await vxConfirm('이 일정을 삭제하시겠습니까?')) return;
       await deleteDoc(doc(db, "events", String(targetId)));
       window.closeEventDetailModal();
       alert('삭제되었습니다.');
@@ -3427,7 +3496,7 @@
     window.changeBoardPage = (p) => { pageState.boardPosts = p; renderBoardTab(document.getElementById('app')); };
 
     window.deletePostByAdmin = async (postId, category) => {
-      if (confirm('이 글을 삭제하시겠습니까?')) {
+      if (await vxConfirm('이 글을 삭제하시겠습니까?')) {
         if (category === '🔒 익명 건의사항') {
           /* [추가] 건의사항 삭제 권한 재확인: 운영진 또는 작성자 본인만 */
           const sug = sampleData.suggestions.find(s => String(s.id) === String(postId));
