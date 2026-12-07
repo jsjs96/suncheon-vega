@@ -1,0 +1,213 @@
+/* VEGA 자동 시험
+   - 실제 Firebase에는 절대 접속하지 않아요. 가짜 저장소(fake-firestore.js)에서 앱을 띄워요.
+   - 실행: tests 폴더에서 npm install → npx playwright install chromium → npm test
+   - GitHub에 파일을 올리면 Actions의 '앱 자동 시험'이 알아서 돌아요. */
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const FC = path.join(__dirname, 'node_modules', 'fullcalendar', 'index.global.min.js');
+const ds = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const seed = () => ({
+  members: Object.fromEntries([['최지상', 'admin'], ['김민수', 'member'], ['박준영', 'member'], ['이도현', 'member'], ['코치님', 'coach'], ['한지민', 'rest']].map(([n, r]) => [n, { name: n, role: r, password: '1', number: 1, joinDate: '2025-01-01' }])),
+  meta: { members: { v: 'a1' } },
+  events: {
+    e1: { type: 'regular', title: '정기운동', date: ds(2), time: '18:30', location: '순천 조례초' },
+    e2: { type: 'match', title: '전남 생활체육 배구대회', date: ds(13), time: '09:00', location: '목포 실내체육관', description: '9인제' },
+    e3: { type: 'friendly', title: '광양 클럽 친선전', date: ds(20), time: '19:00', location: '광양' },
+    e0: { type: 'regular', title: '정기운동', date: ds(-5), time: '18:30', location: '순천 조례초' }
+  },
+  regularVotes: { [ds(-5)]: { votes: { '최지상': '참가', '김민수': '참가' } } },
+  polls: { old1: { kind: 'free', title: '지난 유니폼 색 투표', options: ['빨강', '검정'], multi: false, showNames: true, date: ds(-30), closed: false, createdBy: '최지상', createdAt: 1, votes: { '김민수': ['빨강'] } } }
+});
+const TYPES = { js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', html: 'text/html', json: 'application/json', png: 'image/png' };
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
+const errors = [];
+
+(async () => {
+  const browser = await chromium.launch();
+  async function open(user, opts = {}) {
+    const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: opts.vp || { width: 390, height: 844 } });
+    await ctx.route('**/*', async (route) => {
+      const u = route.request().url();
+      if (u.includes('firebase-firestore.js')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(path.join(__dirname, 'fake-firestore.js'), 'utf8') });
+      if (u.includes('firebase-app.js')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(path.join(__dirname, 'fake-app.js'), 'utf8') });
+      if (u.includes('gstatic.com/firebasejs')) return route.fulfill({ contentType: TYPES.js, body: 'export {}' });
+      if (u.includes('fullcalendar')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(FC) });
+      if (u.startsWith('http://vega.test/')) {
+        const p = decodeURIComponent(new URL(u).pathname.slice(1)) || 'index.html';
+        const f = path.join(ROOT, p);
+        if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ body: fs.readFileSync(f), contentType: TYPES[p.split('.').pop()] || 'application/octet-stream' });
+        return route.fulfill({ status: 404, body: '' });
+      }
+      return route.abort();   /* 글꼴 등 바깥 주소는 막음 (시험에는 필요 없음) */
+    });
+    const data = seed(); Object.assign(data.polls, opts.polls || {});
+    await ctx.addInitScript(([data, user, dark]) => {
+      window.__FAKE = JSON.parse(data);
+      localStorage.setItem('vxDark', dark ? '1' : '0');
+      if (user) { localStorage.setItem('vega_user', JSON.stringify(user)); localStorage.setItem('vxOnboard_' + user.name, '1'); }
+    }, [JSON.stringify(data), user, !!opts.dark]);
+    const pg = await ctx.newPage();
+    const who = user ? user.name : '손님';
+    pg.on('pageerror', e => errors.push(who + ': ' + e.message));
+    pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(who + ': ' + m.text()); });
+    pg.on('dialog', d => (d.type() === 'prompt' ? d.accept(d.defaultValue()) : d.accept()));
+    await pg.goto('http://vega.test/index.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await pg.waitForTimeout(2500);
+    await pg.evaluate(() => document.querySelectorAll('.vx-ob-wrap').forEach(e => e.remove()));
+    return pg;
+  }
+  const shot = (pg, n) => process.env.SHOTS ? pg.screenshot({ path: path.join(__dirname, 'shots', n + '.png') }) : null;
+  if (process.env.SHOTS) fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });
+
+  /* ---------- 버전 숫자 ---------- */
+  const a = await open({ name: '최지상', role: 'admin' });
+  const V = await a.evaluate(() => window.VEGA_V);
+  ok(/^\d+$/.test(V || ''), `버전 숫자 읽힘 (${V})`);
+  const hrefs = await a.evaluate(() => [...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.getAttribute('href')).filter(h => h.startsWith('vega-')));
+  ok(hrefs.length === 2 && hrefs.every(h => h.endsWith('?v=' + V)), 'CSS 2개가 같은 버전으로 불러와짐');
+  const css = await a.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  ok(css && css !== 'rgba(0, 0, 0, 0)', '디자인(CSS) 적용됨');
+
+  /* ---------- 홈 ---------- */
+  ok(await a.locator('[data-pc="vote"]').count() === 1, '홈: 정기운동 투표 카드');
+  ok(await a.locator('#vpHome').count() === 1, '홈: 진행 중인 투표 카드');
+  ok((await a.locator('#vpHome').textContent()).includes('진행 중인 투표가 없어요'), '홈: 투표 없을 때 안내');
+
+  /* ---------- 자유 투표 만들기 · 투표 ---------- */
+  await a.click('#vpHome >> text=+ 투표 만들기');
+  ok(await a.locator('#vpCreateModal .vp-seg').count() === 1, '운영진은 일정 참가 투표도 고를 수 있음');
+  await a.fill('#vpTitle', '송년회 메뉴 정하기');
+  const ins = a.locator('#vpCreateModal input[aria-label^="선택지"]');
+  await ins.nth(0).fill('삼겹살'); await ins.nth(1).fill('회');
+  await a.click('text=+ 선택지 추가');
+  ok((await a.inputValue('#vpTitle')) === '송년회 메뉴 정하기', '선택지 추가해도 적던 제목 유지');
+  await a.locator('#vpCreateModal input[aria-label="선택지 3"]').fill('치킨');
+  await a.locator('#vpCreateModal label:has-text("여러 개") input').check();
+  await a.click('#vpCreateModal >> text=투표 올리기'); await a.waitForTimeout(400);
+  ok((await a.locator('#vpHome').textContent()).includes('송년회 메뉴 정하기'), '자유 투표가 홈에 나옴');
+  await a.click('#vpHome >> text=송년회 메뉴 정하기');
+  await a.click('#vpPollModal .vp-opt >> nth=0'); await a.waitForTimeout(250);
+  await a.click('#vpPollModal .vp-opt >> nth=2'); await a.waitForTimeout(250);
+  const poll = () => a.evaluate(() => Object.values(window.__FAKE.polls).find(p => p.title === '송년회 메뉴 정하기'));
+  ok(JSON.stringify((await poll()).votes) === JSON.stringify({ '최지상': ['삼겹살', '치킨'] }), '여러 개 고르기 저장');
+  await shot(a, 'free-poll');
+  await a.click('#vpPollModal .vp-opt >> nth=0'); await a.waitForTimeout(250);
+  ok(JSON.stringify((await poll()).votes) === JSON.stringify({ '최지상': ['치킨'] }), '다시 누르면 취소');
+  await a.click('#vpPollModal [aria-label="닫기"]');
+  ok((await a.locator('#vpHome').textContent()).includes('내 선택: 치킨'), '홈에 내 선택 표시');
+
+  /* ---------- 일정 참가 투표 ---------- */
+  await a.evaluate(() => window.openEventDetail('e2'));
+  await a.click('#vpEvtBox >> text=참가 투표 받기');
+  ok(await a.locator('#vpCreateModal .vp-seg button.is-on:has-text("일정 참가 투표")').count() === 1, '참가 투표 받기 → 만들기 창이 일정 투표로 열림');
+  ok((await a.inputValue('#vpEvSel')) === 'e2', '누른 일정이 골라져 있음');
+  ok((await a.inputValue('#vpEvDl')) === ds(12), '마감일 기본값: 일정 전날 (달력에서 고름)');
+  await shot(a, 'event-create');
+  await a.click('#vpCreateModal >> text=투표 올리기'); await a.waitForTimeout(400);
+  ok(await a.locator('#vpEvtBox .vx-board').count() === 1, '일정 상세에 참가 투표판');
+  await a.click('#vpEvtBox >> button.vx-vote-btn:has-text("참가")'); await a.waitForTimeout(300);
+  ok((await a.locator('#vpEvtBox .vx-stat-n').first().textContent()) === '1', '참가 1명');
+  await shot(a, 'event-poll');
+  await a.evaluate(() => window.closeEventDetailModal());
+  await a.click('#vpHome >> text=+ 투표 만들기');
+  await a.click('#vpCreateModal >> text=일정 참가 투표');
+  ok((await a.locator('#vpEvSel option').count()) === 1, '이미 투표가 있는 일정은 목록에서 빠짐');
+  await a.click('#vpCreateModal >> text=투표 올리기'); await a.waitForTimeout(300);
+  await a.click('#vpHome >> text=광양 클럽 친선전 참가');
+  ok(await a.locator('#eventDetailModal:not(.hidden) #vpEvtBox .vx-board').count() === 1, '홈에서 누르면 일정 상세가 열림');
+  await a.evaluate(() => window.closeEventDetailModal());
+  await shot(a, 'home');
+
+  /* ---------- 같은 내용이면 홈을 다시 그리지 않음 ---------- */
+  await a.evaluate(() => window.__vega.refresh()); await a.waitForTimeout(300);
+  await a.evaluate(() => { document.querySelector('[data-pc="vote"]').dataset.mark = '1'; window.__vega.refresh(); }); await a.waitForTimeout(300);
+  ok(await a.locator('[data-pc="vote"][data-mark="1"]').count() === 1, '내용이 같으면 홈 화면을 그대로 둠');
+
+  /* ---------- 기존 정기운동 투표 ---------- */
+  await a.click('[data-pc="vote"] .vx-vote-btn:has-text("불참")'); await a.waitForTimeout(300);
+  const rv = await a.evaluate((d) => window.__FAKE.regularVotes[d], ds(2));
+  ok(rv && rv.votes && rv.votes['최지상'] === '불참', '정기운동 투표 저장 (기존 기능)');
+  ok(await a.locator('[data-pc="vote"] .vx-vote-btn.is-no').count() === 1 && await a.locator('[data-pc="vote"][data-mark="1"]').count() === 0, '내용이 바뀌면 홈 화면을 새로 그림');
+
+  /* ---------- 마감 · 지난 투표 ---------- */
+  await a.click('#vpHome >> text=송년회 메뉴 정하기');
+  await a.click('#vpPollModal >> text=지금 마감'); await a.waitForTimeout(200);
+  ok(await a.locator('.vxd').count() === 1 && (await a.locator('.vxd').textContent()).includes('마감할까요'), '확인 창이 앱 디자인으로 뜸');
+  await shot(a, 'dialog');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(300);
+  ok((await a.locator('#vpPollModal').textContent()).includes('마감됨'), '투표 마감');
+  await a.click('#vpPollModal [aria-label="닫기"]');
+  await a.click('#vpHome >> text=지난 투표 보기'); await a.waitForTimeout(300);
+  const past = await a.locator('#vpPastModal').textContent();
+  ok(past.includes('송년회') && past.includes('유니폼'), '지난 투표 목록');
+  const shared = await a.evaluate(() => window.__FAKE.polls);
+
+  /* ---------- 확인 창: 취소 · 알림 창 ---------- */
+  await a.evaluate(() => window.vpCloseModal('vpPastModal'));
+  const cancelled = await a.evaluate(async () => { const p = window.vxConfirm('시험: 삭제할까요?'); setTimeout(() => document.querySelector('.vxd-row button').click(), 50); return await p; });
+  ok(cancelled === false && await a.locator('.vxd').count() === 0, '확인 창에서 취소 누르면 아무것도 안 함');
+  await a.evaluate(() => { alert('첫 번째 안내'); alert('두 번째 안내'); }); await a.waitForTimeout(100);
+  ok((await a.locator('.vxd').textContent()).includes('첫 번째'), '알림 창이 앱 디자인으로 뜸');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(100);
+  ok((await a.locator('.vxd').textContent()).includes('두 번째'), '알림이 여러 개면 차례로 뜸');
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(100);
+  const typed = await a.evaluate(async () => { const p = window.vxPrompt('입력 시험', ''); setTimeout(() => { const i = document.querySelector('.vxd input'); i.value = '초기화'; document.querySelector('.vxd .is-ok').click(); }, 50); return await p; });
+  ok(typed === '초기화', '입력 창 동작');
+
+  /* ---------- 다른 탭 ---------- */
+  for (const t of ['calendar', 'board', 'myinfo', 'coach', 'home']) { await a.evaluate((t) => window.switchTab(t), t); await a.waitForTimeout(300); }
+  ok(await a.locator('.fc').count() >= 0 && await a.locator('#vpHome').count() === 1, '탭을 옮겨 다녀도 투표 카드 유지');
+  await a.evaluate(() => window.switchTab('calendar')); await a.waitForTimeout(500);
+  ok(await a.locator('.fc').count() > 0, '캘린더 화면 그려짐');
+
+  /* ---------- 관리자 페이지 (운영진만 받는 vega-admin.js) ---------- */
+  ok(await a.evaluate(() => typeof window.vxEnhanceAdmin === 'function' && typeof window.memberExcelDownload === 'function'), '운영진은 관리자 코드를 받음');
+  await a.evaluate(() => window.switchTab('admin')); await a.waitForTimeout(600);
+  ok(await a.locator('#vxAdmTop').count() === 1 && await a.locator('#vxAdmDash').count() === 1, '관리자 페이지 열림 (한눈에)');
+  for (const sec of ['run', 'members', 'schedule', 'more', 'home']) { await a.evaluate((s) => window.vxAdmGo(s), sec); await a.waitForTimeout(250); }
+  ok(await a.locator('#vxAdmBar button').count() === 5, '관리자 메뉴 5개 전환');
+  await a.evaluate(() => window.vxAdmGo('members')); await a.waitForTimeout(300);
+  ok((await a.locator('#vxAdmDash').textContent()).includes('김민수'), '관리자 회원 목록');
+  await a.evaluate(() => window.openAddEventModal()); await a.waitForTimeout(200);
+  ok(await a.locator('#addEventModal:not(.hidden)').count() === 1, '일정 추가 창 열림 (옮긴 코드)');
+  await a.evaluate(() => window.closeAddEventModal());
+  await a.evaluate(() => window.vxAdmBack()); await a.waitForTimeout(400);
+  ok(await a.evaluate(() => window.__vega.tab()) !== 'admin' && await a.locator('#vxAdmTop').count() === 0, '관리자 페이지에서 앱으로 돌아옴');
+  await a.evaluate(() => window.switchTab('home')); await a.waitForTimeout(300);
+
+  /* ---------- 일반 회원 ---------- */
+  const m = await open({ name: '김민수', role: 'member' }, { polls: shared });
+  ok((await m.locator('#vpHome .vp-row').count()) === 3, '회원도 진행 중인 투표 3개를 봄');
+  ok(await m.evaluate(() => typeof window.vxEnhanceAdmin === 'undefined' && typeof window.memberExcelDownload === 'undefined'), '일반 회원은 관리자 코드를 받지 않음');
+  await m.click('#vpHome >> text=+ 투표 만들기');
+  ok(await m.locator('#vpCreateModal .vp-seg').count() === 0, '회원은 자유 투표만 만들 수 있음');
+  await m.fill('#vpTitle', '회원 투표');
+  const mi = m.locator('#vpCreateModal input[aria-label^="선택지"]'); await mi.nth(0).fill('A'); await mi.nth(1).fill('B');
+  await m.click('#vpCreateModal >> text=투표 올리기'); await m.waitForTimeout(300);
+  await m.click('#vpHome >> text=회원 투표');
+  ok(await m.locator('#vpPollModal .vp-staff').count() === 1, '만든 회원은 자기 투표를 마감·삭제 가능');
+  await m.click('#vpPollModal [aria-label="닫기"]');
+  await m.evaluate(() => window.openEventDetail('e2'));
+  ok(await m.locator('#vpEvtBox .vp-staff').count() === 0, '회원에게는 일정 투표 관리 버튼이 안 보임');
+  ok(await m.locator('#vpEvtBox .vx-needvote').count() === 1, '안 한 투표는 노란 테두리');
+  await shot(m, 'member-event');
+
+  /* ---------- PC · 다크 모드 ---------- */
+  const pc = await open({ name: '최지상', role: 'admin' }, { vp: { width: 1366, height: 900 }, polls: shared });
+  ok(await pc.locator('#vpHome').count() === 1, 'PC 화면에도 투표 카드');
+  await shot(pc, 'pc');
+  const dk = await open({ name: '김민수', role: 'member' }, { dark: true, polls: shared });
+  ok(await dk.evaluate(() => document.documentElement.classList.contains('dark')) && await dk.locator('#vpHome').count() === 1, '다크 모드에서도 투표 카드');
+  await shot(dk, 'dark');
+
+  /* ---------- 로그인 안 한 사람 ---------- */
+  const g = await open(null, { polls: shared });
+  ok(await g.locator('[data-pc="vote"]').count() === 1, '로그인 전 홈 정상');
+
+  ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
+  await browser.close();
+  console.log(fails ? `\n❌ ${fails}개 실패` : '\n✅ 모두 통과');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('❌ 시험 도중 멈춤:', e.message); process.exit(1); });

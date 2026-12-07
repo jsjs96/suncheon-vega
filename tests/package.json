@@ -1,0 +1,7 @@
+{
+  "name": "vega-tests",
+  "private": true,
+  "description": "VEGA 앱 자동 시험 (실제 Firebase 대신 가짜 저장소 사용)",
+  "scripts": { "test": "node run.js" },
+  "devDependencies": { "playwright": "1.63.0", "fullcalendar": "6.1.8" }
+}
