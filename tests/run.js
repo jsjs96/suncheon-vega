@@ -17,6 +17,11 @@ const seed = () => ({
     e0: { type: 'regular', title: '정기운동', date: ds(-5), time: '18:30', location: '순천 조례초' }
   },
   regularVotes: { [ds(-5)]: { votes: { '최지상': '참가', '김민수': '참가' } } },
+  posts: Object.assign({
+    p1: { title: '사진 있는 글', content: '내용', category: '자유게시판', type: '자유', author: '김민수', date: ds(-1), image: 'https://firebasestorage.googleapis.com/v0/b/x/o/posts%2Fa.jpg' },
+    p2: { title: '다른 글', content: '내용', category: '자유게시판', type: '자유', author: '김민수', date: ds(-2) }
+  }, Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['v' + i, { title: '옛 영상 ' + i, category: '영상게시판', type: '영상', author: '코치님', date: ds(-400 - i), videoUrl: 'https://youtu.be/x' + i }]))),
+  comments: { c1: { postId: 'p1', author: '최지상', text: '댓글1', date: ds(-1) }, c2: { postId: 'p1', author: '김민수', text: '댓글2', date: ds(-1) }, c3: { postId: 'p2', author: '최지상', text: '남을 댓글', date: ds(-1) } },
   polls: { old1: { kind: 'free', title: '지난 유니폼 색 투표', options: ['빨강', '검정'], multi: false, showNames: true, date: ds(-30), closed: false, createdBy: '최지상', createdAt: 1, votes: { '김민수': ['빨강'] } } }
 });
 const TYPES = { js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', html: 'text/html', json: 'application/json', png: 'image/png' };
@@ -32,6 +37,7 @@ const errors = [];
       const u = route.request().url();
       if (u.includes('firebase-firestore.js')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(path.join(__dirname, 'fake-firestore.js'), 'utf8') });
       if (u.includes('firebase-app.js')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(path.join(__dirname, 'fake-app.js'), 'utf8') });
+      if (u.includes('firebase-storage.js')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(path.join(__dirname, 'fake-storage.js'), 'utf8') });
       if (u.includes('gstatic.com/firebasejs')) return route.fulfill({ contentType: TYPES.js, body: 'export {}' });
       if (u.includes('fullcalendar')) return route.fulfill({ contentType: TYPES.js, body: fs.readFileSync(FC) });
       if (u.startsWith('http://vega.test/')) {
@@ -51,7 +57,7 @@ const errors = [];
     const pg = await ctx.newPage();
     const who = user ? user.name : '손님';
     pg.on('pageerror', e => errors.push(who + ': ' + e.message));
-    pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(who + ': ' + m.text()); });
+    pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|FirebaseError: (fake|x)/.test(m.text())) errors.push(who + ': ' + m.text()); });
     pg.on('dialog', d => (d.type() === 'prompt' ? d.accept(d.defaultValue()) : d.accept()));
     await pg.goto('http://vega.test/index.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
     await pg.waitForTimeout(2500);
@@ -161,6 +167,43 @@ const errors = [];
   ok(await a.locator('.fc').count() >= 0 && await a.locator('#vpHome').count() === 1, '탭을 옮겨 다녀도 투표 카드 유지');
   await a.evaluate(() => window.switchTab('calendar')); await a.waitForTimeout(500);
   ok(await a.locator('.fc').count() > 0, '캘린더 화면 그려짐');
+
+  /* ---------- 글 삭제: 댓글·사진도 같이 ---------- */
+  await a.evaluate(() => window.switchTab('home')); await a.waitForTimeout(300);
+  await a.evaluate(() => { window.deletePostByAdmin('p1', '자유게시판'); }); await a.waitForTimeout(150);
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(400);
+  const after = await a.evaluate(() => ({ post: !!window.__FAKE.posts.p1, cs: Object.keys(window.__FAKE.comments), img: window.__deletedImages }));
+  ok(!after.post, '글 삭제됨');
+  ok(after.cs.length === 1 && after.cs[0] === 'c3', '그 글의 댓글만 같이 지워짐 (다른 글 댓글은 남음)');
+  ok(after.img.some(u => u.includes('posts%2Fa.jpg')), '그 글의 사진도 같이 지워짐');
+  if (await a.locator('.vxd').count()) await a.click('.vxd .is-ok');
+
+  /* ---------- 저장 실패 안내 ---------- */
+  await a.evaluate(() => { window.__FAKE_FAIL = 'permission-denied'; });
+  await a.click('[data-pc="vote"] .vx-vote-btn:has-text("참가")'); await a.waitForTimeout(400);
+  ok((await a.locator('.vxd').textContent()).includes('투표 저장에 실패') && (await a.locator('.vxd').textContent()).includes('보안 규칙'), '투표 저장 실패 안내');
+  await a.click('.vxd .is-ok');
+  await a.evaluate(() => { window.deletePostByAdmin('p2', '자유게시판'); }); await a.waitForTimeout(150);
+  await a.click('.vxd .is-ok'); await a.waitForTimeout(300);
+  ok((await a.locator('.vxd').textContent()).includes('삭제에 실패'), '글 삭제 실패 안내');
+  await a.click('.vxd .is-ok');
+  await a.evaluate(() => { window.__FAKE_FAIL = ''; const e = new Error('x'); e.name = 'FirebaseError'; e.code = 'unavailable'; Promise.reject(e); }); await a.waitForTimeout(300);
+  ok((await a.locator('.vxd').textContent()).includes('인터넷 연결'), '따로 처리 안 한 저장 실패도 안내');
+  await a.click('.vxd .is-ok');
+  await a.context().setOffline(true); await a.waitForTimeout(200);
+  ok(await a.locator('#vxOffline').count() === 1, '인터넷 끊기면 안내 띠');
+  await shot(a, 'offline');
+  await a.context().setOffline(false); await a.waitForTimeout(200);
+  ok(await a.locator('#vxOffline').count() === 0, '다시 연결되면 안내 띠 사라짐');
+
+  /* ---------- 영상게시판: 최근 20개 + 더보기 ---------- */
+  await a.evaluate(() => window.switchTab('board', '영상게시판')); await a.waitForTimeout(500);
+  const vids = () => a.evaluate(() => window.__vega.sampleData.boardPosts.filter(p => p.category === '영상게시판').length);
+  ok(await vids() === 20, '영상은 처음에 20개만 받음');
+  ok(await a.locator('text=이전 영상 더보기').count() === 1, '이전 영상 더보기 버튼');
+  await a.click('text=이전 영상 더보기'); await a.waitForTimeout(400);
+  ok(await vids() === 25 && await a.locator('text=이전 영상 더보기').count() === 0, '더보기 누르면 나머지까지 받고 버튼 사라짐');
+  await a.evaluate(() => window.switchTab('home')); await a.waitForTimeout(300);
 
   /* ---------- 관리자 페이지 (운영진만 받는 vega-admin.js) ---------- */
   ok(await a.evaluate(() => typeof window.vxEnhanceAdmin === 'function' && typeof window.memberExcelDownload === 'function'), '운영진은 관리자 코드를 받음');
