@@ -6,7 +6,9 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '40';</script>
+  <script>window.VEGA_V = '41';
+    /* 화면 버튼(onclick)에 이름·글 같은 값을 넣을 때 꼭 이걸로 감싸요. 따옴표 등이 들어 있어도 코드로 실행되지 않게 막아 줘요. */
+    window.vxJ = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
        vxAlert(글) · await vxConfirm(글) → 참/거짓 · await vxPrompt(글, 기본값) → 글자 또는 null -->
   <script>
@@ -968,7 +970,7 @@
       if (!currentUser || currentUser.role !== 'admin') return '';
       if (!evt || !evt.id || evt.date !== getTodayString() || evt.finished) return '';
       return `
-        <button onclick="window.endTodayWorkout('${evt.id}')" class="w-full mb-3 py-2.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+        <button onclick="window.endTodayWorkout('${vxJ(evt.id)}')" class="w-full mb-3 py-2.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
           🏁 금일 운동 종료 (운영진 전용)
         </button>
       `;
@@ -992,13 +994,13 @@
                   <span class="text-xs font-black text-indigo-950">🏐 ${escH(evt.title)} (${evt.time || ''})</span>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${finished ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}">${finished ? '✅ 종료됨' : '진행 예정/진행 중'}</span>
                 </div>
-                <p class="text-[11px] text-gray-500 mb-2">📍 ${evt.location || '장소 미정'} · 참가 ${attend}명 / 불참 ${absent}명</p>
+                <p class="text-[11px] text-gray-500 mb-2">📍 ${escH(evt.location || '장소 미정')} · 참가 ${attend}명 / 불참 ${absent}명</p>
                 ${finished
                   ? `<div class="flex items-center justify-between gap-2">
                        <p class="text-[11px] text-emerald-800">참가 ${attend}명 기준으로 출석에 반영되었습니다.${evt.finishedBy ? ' (종료: ' + evt.finishedBy + ')' : ''}</p>
-                       <button onclick="window.reopenTodayWorkout('${evt.id}')" class="text-[11px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-2.5 py-1 rounded-lg font-bold shrink-0">종료 취소</button>
+                       <button onclick="window.reopenTodayWorkout('${vxJ(evt.id)}')" class="text-[11px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-2.5 py-1 rounded-lg font-bold shrink-0">종료 취소</button>
                      </div>`
-                  : `<button onclick="window.endTodayWorkout('${evt.id}')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">🏁 금일 운동 종료</button>`}
+                  : `<button onclick="window.endTodayWorkout('${vxJ(evt.id)}')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">🏁 금일 운동 종료</button>`}
               </div>
             `;
           }).join('');
@@ -1232,11 +1234,11 @@
 
       return `
         <section class="bg-amber-50 border border-amber-300 rounded-2xl p-3 sm:p-4 mb-5 shadow-sm">
-          <p class="text-xs sm:text-sm font-black text-amber-900 mb-1">👀 ${nextEvt.date.substring(5)} ${nextEvt.title} 투표, 아직이세요?</p>
+          <p class="text-xs sm:text-sm font-black text-amber-900 mb-1">👀 ${escH(nextEvt.date.substring(5))} ${escH(nextEvt.title)} 투표, 아직이세요?</p>
           <p class="text-[11px] text-amber-800 mb-2.5">지금까지 <strong>${attendNow}명</strong>이 참가를 눌렀어요. 버튼 한 번이면 끝!</p>
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="window.updateHomeAttendance('${nextEvt.date}', '참가')" class="py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">참가 👍</button>
-            <button onclick="window.updateHomeAttendance('${nextEvt.date}', '불참')" class="py-2 rounded-xl font-bold text-xs bg-white hover:bg-gray-50 text-gray-700 border border-gray-300">불참 🖐️</button>
+            <button onclick="window.updateHomeAttendance('${vxJ(nextEvt.date)}', '참가')" class="py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">참가 👍</button>
+            <button onclick="window.updateHomeAttendance('${vxJ(nextEvt.date)}', '불참')" class="py-2 rounded-xl font-bold text-xs bg-white hover:bg-gray-50 text-gray-700 border border-gray-300">불참 🖐️</button>
           </div>
         </section>
       `;
@@ -1320,7 +1322,7 @@
           <p class="text-xs v2-mut mb-3">${d.getMonth() + 1}월 ${d.getDate()}일 ${escH(last.title)}${attended ? ` · ${attended}명 참가` : ''}</p>
           <div class="v2-react" role="group" aria-label="운동 소감">
             ${REACTION_OPTIONS.map(o => `
-              <button onclick="window.toggleReaction('${last.date}', '${o.emoji}')" aria-pressed="${myReact === o.emoji}" class="${myReact === o.emoji ? 'is-on' : ''}">
+              <button onclick="window.toggleReaction('${vxJ(last.date)}', '${vxJ(o.emoji)}')" aria-pressed="${myReact === o.emoji}" class="${myReact === o.emoji ? 'is-on' : ''}">
                 <span class="v2-num">${counts[o.emoji] || 0}</span><span>${o.label}</span>
               </button>`).join('')}
           </div>
@@ -1531,7 +1533,7 @@
             <div class="flex items-start gap-2 text-xs">
               <div class="shrink-0 w-24 font-bold text-gray-700">${o.emoji} ${o.label} <span class="text-indigo-900">${names.length}</span></div>
               <div class="flex flex-wrap gap-1 min-w-0">
-                ${names.map(n => `<span class="text-[10px] bg-white border border-gray-200 text-gray-600 px-1.5 py-0.5 rounded">${n}</span>`).join('')}
+                ${names.map(n => `<span class="text-[10px] bg-white border border-gray-200 text-gray-600 px-1.5 py-0.5 rounded">${escH(n)}</span>`).join('')}
               </div>
             </div>
           `;
@@ -1540,7 +1542,7 @@
         return `
           <div class="p-3 bg-gray-50 rounded-xl space-y-2">
             <div class="flex justify-between items-center flex-wrap gap-1">
-              <span class="text-xs font-black text-indigo-950">${d} ${evt ? evt.title : '정기운동'}</span>
+              <span class="text-xs font-black text-indigo-950">${escH(d)} ${escH(evt ? evt.title : '정기운동')}</span>
               <span class="text-[10px] font-bold bg-white border border-gray-200 text-gray-600 px-2 py-0.5 rounded-full">참가 ${attended}명 · 응답 ${reactedCount}명${attended > 0 ? ' (' + Math.min(100, Math.round(reactedCount / attended * 100)) + '%)' : ''}</span>
             </div>
             ${rows}
@@ -1813,13 +1815,27 @@
       unsubUser.push(onSnapshot(q, (s) => { sampleData.suggestions = mapDocs(s); refreshCurrentTab(); }));
     }
 
-    const MEM_KEY = 'vxMem1', MEM_TTL = 864e5;
+    /* [보안] 휴대폰에 저장하는 회원 명단에는 비밀번호를 넣지 않아요 (예전 저장본 vxMem1은 비밀번호가 있어서 지움) */
+    const MEM_KEY = 'vxMem2', MEM_TTL = 864e5;
+    try { localStorage.removeItem('vxMem1'); } catch (e) {}
+    const stripPw = (list) => list.map(m => { const { password, ...rest } = m; return rest; });
+    /* 비밀번호는 운영진 화면에서만 메모리에 잠깐 들고 있어요 (회원 문서 id → 비밀번호). 휴대폰에는 저장하지 않아요. */
+    let memberPw = {}, memberPwLoaded = false, memberPwLoading = null;
+    const keepPw = (list) => { if (!currentUser || currentUser.role !== 'admin') { memberPw = {}; memberPwLoaded = false; return; } const pw = {}; list.forEach(m => { pw[m.id] = m.password || '0000'; }); memberPw = pw; memberPwLoaded = true; };
+    async function loadMemberPw(force) {
+      if (!currentUser || currentUser.role !== 'admin') return {};
+      if (memberPwLoaded && !force) return memberPw;
+      if (!memberPwLoading) memberPwLoading = getDocs(collection(db, "members")).then(s => { keepPw(mapDocs(s)); return memberPw; }).finally(() => { memberPwLoading = null; });
+      return memberPwLoading;
+    }
     /* 회원 정보를 고친 뒤 꼭 호출: 다른 기기들이 명단을 새로 받도록 표시를 바꿈 */
     const bumpMembers = () => setDoc(doc(db, "meta", "members"), { v: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, { merge: true }).catch(() => {});
     window.__vegaBumpMembers = bumpMembers;
     function setupFirestoreListeners() {
       /* [읽기 절약] 회원 명단: 휴대폰에 저장해 두고, 'meta/members' 변경 표시(문서 1개)가 바뀌었을 때만 다시 받음 */
-      const applyMembers = (list) => {
+      const applyMembers = (list, fromServer) => {
+        if (fromServer) keepPw(list);
+        list = stripPw(list);
         sampleData.members = list;
         dataArrived = true;
         if (currentUser) {
@@ -1847,15 +1863,15 @@
           const list = mapDocs(snap);
           let nv = v;
           if (!nv) { nv = String(Date.now()); setDoc(doc(db, "meta", "members"), { v: nv }, { merge: true }).catch(() => {}); }
-          memCache = { v: nv, at: Date.now(), list };
+          memCache = { v: nv, at: Date.now(), list: stripPw(list) };
           try { localStorage.setItem(MEM_KEY, JSON.stringify(memCache)); } catch (e) {}
-          applyMembers(list);
+          applyMembers(list, true);
         } catch (e) { console.warn('회원 명단 불러오기 실패', e); }
         finally { memFetching = false; }
       }, (err) => {
         /* 'meta' 문서를 못 읽는 환경(보안 규칙 등)이면 예전처럼 명단을 실시간으로 받음 */
         console.warn('meta/members 사용 불가 → 회원 명단 실시간 모드', err);
-        onSnapshot(collection(db, "members"), (snap) => { const list = mapDocs(snap); try { localStorage.setItem(MEM_KEY, JSON.stringify({ v: 'live', at: Date.now(), list })); } catch (e) {} applyMembers(list); });
+        onSnapshot(collection(db, "members"), (snap) => { const list = mapDocs(snap); try { localStorage.setItem(MEM_KEY, JSON.stringify({ v: 'live', at: Date.now(), list: stripPw(list) })); } catch (e) {} applyMembers(list, true); });
       });
 
       if (currentTab === 'board') postLimit = POST_PAGE;
@@ -2113,7 +2129,7 @@
             ${evs.map(e => `<option value="${e.date}" ${e.date === remindDate ? 'selected' : ''}>${e.date} ${escH(e.title)} (${e.time || ''})</option>`).join('')}
           </select>
           <p class="text-xs text-gray-600 mb-2">참가 <strong class="text-emerald-600">${yes}</strong> · 불참 <strong class="text-rose-600">${no}</strong> · 미정 <strong class="text-amber-600">${pending.length}</strong></p>
-          ${pending.length ? `<div class="flex flex-wrap gap-1 mb-3">${pending.map(n => `<span class="text-[10px] bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 rounded">${n}</span>`).join('')}</div>` : '<p class="text-xs text-emerald-700 font-bold mb-3">모두 투표했어요 🎉</p>'}
+          ${pending.length ? `<div class="flex flex-wrap gap-1 mb-3">${pending.map(n => `<span class="text-[10px] bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 rounded">${escH(n)}</span>`).join('')}</div>` : '<p class="text-xs text-emerald-700 font-bold mb-3">모두 투표했어요 🎉</p>'}
           <button onclick="window.vxRemindCopy()" ${pending.length === 0 ? 'disabled' : ''} class="w-full py-2.5 rounded-xl font-bold text-xs ${pending.length === 0 ? 'bg-gray-200 text-gray-400' : 'bg-indigo-950 hover:bg-indigo-900 text-white'}">
             ${pending.length === 0 ? '안내할 대상이 없어요' : `📋 미정 ${pending.length}명 안내 문구 복사`}
           </button>
@@ -2218,7 +2234,7 @@
         headerArea.innerHTML = `
           <div class="flex items-center gap-1.5">
             <span class="text-[10px] sm:text-xs bg-indigo-800 text-indigo-200 px-1.5 sm:px-2 py-0.5 rounded-md font-bold shrink-0">${roleLabels[currentUser.role] || '회원'}</span>
-            <span class="text-xs sm:text-sm font-bold truncate max-w-[80px] sm:max-w-none">${currentUser.name}님</span>
+            <span class="text-xs sm:text-sm font-bold truncate max-w-[80px] sm:max-w-none">${escH(currentUser.name)}님</span>
           </div>
           <button onclick="window.handleLogout()" class="vx-hdr-logout text-xs text-gray-300 hover:text-white underline shrink-0 ml-1">로그아웃</button>
           <button onclick="window.vmDark && window.vmDark()" aria-label="다크 모드 전환" title="다크 모드 전환" class="vx-hdr-dark shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
@@ -2286,21 +2302,24 @@
       const name = document.getElementById('loginName').value.trim();
       const pass = document.getElementById('loginPass').value.trim();
       const remember = document.getElementById('rememberMe').checked;
+      if (!name) return alert('이름을 입력해 주세요.');
 
-      const userDocRef = doc(db, "members", name);
-      const userDocSnap = await getDoc(userDocRef);
-
-      let role = (name === "운영진" || name === "회장") ? "admin" : "member";
-      let correctPass = "0000";
-
-      if (userDocSnap.exists()) {
-        const data = userDocSnap.data();
-        role = data.role || role;
-        correctPass = data.password || "0000";
-      } else {
-        await setDoc(userDocRef, { name: name, role: role, password: "0000" });
-        bumpMembers();
+      /* [보안] 등록된 회원만 로그인할 수 있어요. 예전에는 없는 이름이면 회원이 저절로 만들어졌고,
+         '운영진'·'회장' 이름은 비밀번호 0000인 관리자로 만들어졌어요. 이제 새 회원은 운영진이 관리자 화면에서 추가해요. */
+      let userDocSnap;
+      try {
+        userDocSnap = await getDoc(doc(db, "members", name));
+      } catch (err) {
+        console.error(err);
+        return alert('로그인하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
       }
+      if (!userDocSnap.exists()) {
+        return alert('등록되지 않은 이름이에요. 이름을 다시 확인하시고, 처음 오신 분은 운영진에게 회원 등록을 부탁해 주세요.');
+      }
+
+      const data = userDocSnap.data();
+      const role = data.role || 'member';
+      const correctPass = data.password || "0000";
 
       if (pass !== correctPass) {
         return alert('비밀번호가 일치하지 않습니다.');
@@ -2333,6 +2352,7 @@
         localStorage.removeItem('vega_user');
         sessionStorage.removeItem('vega_user');
         currentUser = null;
+        memberPw = {}; memberPwLoaded = false;
         renderHeader();
         syncUserListeners();
         commentParts.mine = [];
@@ -2343,15 +2363,17 @@
     window.handleChangePassword = async (e) => {
       e.preventDefault();
       const newPass = document.getElementById('newPass').value;
-      if (newPass.length !== 4) return alert('비밀번호는 4자리 숫자로 입력해 주세요.');
+      if (!/^\d{4}$/.test(newPass)) return alert('비밀번호는 4자리 숫자로 입력해 주세요.');
       if (newPass === "0000") return alert('기본 비밀번호(0000) 이외의 새 비밀번호를 설정해 주세요.');
       
       if (currentUser) {
-        await setDoc(doc(db, "members", currentUser.name), {
-          name: currentUser.name,
-          role: currentUser.role,
-          password: newPass
-        }, { merge: true });
+        /* [보안] 역할(role)은 여기서 저장하지 않아요. 휴대폰에 저장된 값이 바뀌어도 역할이 덮어써지지 않게. */
+        try {
+          await setDoc(doc(db, "members", currentUser.name), { password: newPass }, { merge: true });
+        } catch (err) {
+          console.error(err);
+          return alert('비밀번호를 바꾸지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+        }
         bumpMembers();
       }
       alert('비밀번호가 성공적으로 변경되었습니다.');
@@ -2452,7 +2474,7 @@
             ${notices.map(p => {
               const preview = escH((p.content || '').replace(/\s+/g, ' ').trim().slice(0, 60));
               return `
-              <button onclick="window.openPostDetail('${p.id}')" class="v2-row" style="display:block">
+              <button onclick="window.openPostDetail('${vxJ(p.id)}')" class="v2-row" style="display:block">
                 <span class="flex items-center gap-1.5">
                   ${isNew(p.date) ? '<span class="v2-tag is-red">NEW</span>' : ''}
                   <span class="v2-ell font-bold">${escH(p.title)}</span>
@@ -2580,7 +2602,7 @@
               ${regularEvents.map(evt => {
                 const dd = new Date(evt.date + 'T00:00:00');
                 const on = evt.date === currentEvent.date;
-                return `<button onclick="window.handleHomeDateChange('${evt.date}')" aria-pressed="${on}" class="vx-chip ${on ? 'is-on' : ''}">${dd.getMonth() + 1}/${dd.getDate()} ${'일월화수목금토'[dd.getDay()]}</button>`;
+                return `<button onclick="window.handleHomeDateChange('${vxJ(evt.date)}')" aria-pressed="${on}" class="vx-chip ${on ? 'is-on' : ''}">${dd.getMonth() + 1}/${dd.getDate()} ${'일월화수목금토'[dd.getDay()]}</button>`;
               }).join('')}
             </div>` : ''}
             ${(() => {
@@ -2597,7 +2619,7 @@
               <div class="vx-vote-row" role="group" aria-label="내 참여 상태 (${currentEvent.date})">
                 ${['참가', '불참', '미정'].map(st => {
                   const on = (needVote ? '' : myStatus) === st;
-                  return `<button onclick="window.updateHomeAttendance('${currentEvent.date}', '${st}')" aria-pressed="${on}" class="vx-vote-btn ${on ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`;
+                  return `<button onclick="window.updateHomeAttendance('${vxJ(currentEvent.date)}', '${vxJ(st)}')" aria-pressed="${on}" class="vx-vote-btn ${on ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`;
                 }).join('')}
               </div>
             ` : `<button onclick="window.openLoginModal()" class="vx-vote-btn is-on is-yes w-full">로그인하고 투표하기</button>`}
@@ -2625,7 +2647,7 @@
             <div>
               ${pagedPosts.length === 0 ? emptyHTML('아직 올라온 글이 없어요.', currentUser ? '첫 글 쓰기' : '', "window.openWritePostModal()") : ''}
               ${pagedPosts.map(post => `
-                <button onclick="window.openPostDetail('${post.id}')" class="v2-row">
+                <button onclick="window.openPostDetail('${vxJ(post.id)}')" class="v2-row">
                   <span class="v2-tag ${post.type === '공지' ? 'is-red' : 'is-soft'}">${post.type}</span>
                   <span class="v2-ell">${escH(post.title)}</span>
                   <span class="text-xs v2-mut shrink-0">${(post.date || '').substring(5)}</span>
@@ -2658,7 +2680,7 @@
           <div>
             ${videoPosts.length === 0 ? emptyHTML('경기나 훈련 영상을 유튜브 링크로 올려 보세요.', currentUser ? '영상 올리기' : '', "window.openWritePostModal('영상게시판')") : ''}
             ${pagedVideoPosts.map(v => `
-              <button onclick="${v.videoUrl ? `window.openYouTubeLink('${v.videoUrl}')` : `window.openPostDetail('${v.id}')`}" class="v2-video">
+              <button onclick="${v.videoUrl ? `window.openYouTubeLink('${vxJ(v.videoUrl)}')` : `window.openPostDetail('${vxJ(v.id)}')`}" class="v2-video">
                 <span class="play" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
                 <span class="min-w-0 flex-1"><span class="block text-sm font-bold truncate">${escH(v.title)}</span><span class="block text-xs v2-mut mt-0.5">YouTube · ${v.date}</span></span>
               </button>
@@ -2769,11 +2791,11 @@
         const d = new Date(evt.date + 'T00:00:00');
         voteHTML = `
           <section class="vx-board" aria-label="정기운동 투표">
-            ${regs.length > 1 ? `<div class="vx-chips-row" role="group" aria-label="정기운동 날짜 선택">${regs.slice(0, 6).map(e => { const dd = new Date(e.date + 'T00:00:00'); const on = e.date === evt.date; return `<button onclick="window.pcCalPick('${e.date}')" aria-pressed="${on}" class="vx-chip ${on ? 'is-on' : ''}">${dd.getMonth() + 1}/${dd.getDate()} ${'일월화수목금토'[dd.getDay()]}</button>`; }).join('')}</div>` : ''}
+            ${regs.length > 1 ? `<div class="vx-chips-row" role="group" aria-label="정기운동 날짜 선택">${regs.slice(0, 6).map(e => { const dd = new Date(e.date + 'T00:00:00'); const on = e.date === evt.date; return `<button onclick="window.pcCalPick('${vxJ(e.date)}')" aria-pressed="${on}" class="vx-chip ${on ? 'is-on' : ''}">${dd.getMonth() + 1}/${dd.getDate()} ${'일월화수목금토'[dd.getDay()]}</button>`; }).join('')}</div>` : ''}
             <h3 class="vx-board-title">${escH(evt.title || '정기운동')}</h3>
             <p class="vx-board-sub">${d.getMonth() + 1}월 ${d.getDate()}일${evt.time ? ' ' + escH(evt.time) : ''} · ${escH(evt.location || '순천 조례초')}</p>
             ${renderScoreboardHTML(a, g, b, c, my || '미정')}
-            ${currentUser ? `<div class="vx-vote-row">${['참가', '불참', '미정'].map(st => `<button onclick="window.updateHomeAttendance('${evt.date}', '${st}')" aria-pressed="${my === st}" class="vx-vote-btn ${my === st ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`).join('')}</div>` : ''}
+            ${currentUser ? `<div class="vx-vote-row">${['참가', '불참', '미정'].map(st => `<button onclick="window.updateHomeAttendance('${vxJ(evt.date)}', '${vxJ(st)}')" aria-pressed="${my === st}" class="vx-vote-btn ${my === st ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`).join('')}</div>` : ''}
           </section>`;
       }
       const ups = sampleData.events.filter(e => !isEventPast(e)).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 6);
@@ -2927,7 +2949,7 @@
           <p class="text-[11px] text-gray-400 mt-1 mb-3">사유는 운영진에게만 보여요.</p>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="document.getElementById('vxRejectModal').remove()" class="py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-gray-700">취소</button>
-            <button onclick="window.confirmRejectGuest('${dateKey}', '${id}')" class="py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white">거절하기</button>
+            <button onclick="window.confirmRejectGuest('${vxJ(dateKey)}', '${vxJ(id)}')" class="py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white">거절하기</button>
           </div>
         </div>`;
       setTimeout(() => { const t = document.getElementById('vxRejectReason'); if (t) t.focus(); }, 50);
@@ -2959,7 +2981,7 @@
         <span class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-1 py-1 rounded-full border ${ok ? 'bg-indigo-50 text-indigo-800 border-indigo-100' : 'bg-white text-gray-500 border-dashed border-gray-300'}">
           ${escH(g.name)}<span class="font-normal text-[11px] text-gray-500">· ${escH(g.by || '')}</span>
           ${ok ? '' : '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">승인 대기</span>'}
-          ${ok && canRemove ? `<button onclick="window.removeRegularGuest('${dateKey}', '${g.id}')" aria-label="게스트 빼기: ${escH(g.name)}" class="w-6 h-6 rounded-full text-gray-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">✕</button>` : '<span class="w-1"></span>'}
+          ${ok && canRemove ? `<button onclick="window.removeRegularGuest('${vxJ(dateKey)}', '${vxJ(g.id)}')" aria-label="게스트 빼기: ${escH(g.name)}" class="w-6 h-6 rounded-full text-gray-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">✕</button>` : '<span class="w-1"></span>'}
         </span>`;
     }
     function renderGuestBoxHTML(dateKey) {
@@ -2975,7 +2997,7 @@
               <input id="guestInput_${dateKey}" type="text" maxlength="20" placeholder="게스트 이름 (예: 홍길동)" enterkeyhint="next"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('guestMemo_${dateKey}').focus()}"
                 class="flex-1 min-w-0 p-2.5 border border-gray-300 rounded-xl text-sm bg-white">
-              <button onclick="window.addRegularGuest('${dateKey}')" class="shrink-0 px-4 rounded-xl text-sm font-bold bg-indigo-950 text-white">${isAdminUser() ? '추가' : '신청'}</button>
+              <button onclick="window.addRegularGuest('${vxJ(dateKey)}')" class="shrink-0 px-4 rounded-xl text-sm font-bold bg-indigo-950 text-white">${isAdminUser() ? '추가' : '신청'}</button>
             </div>
             <label class="sr-only" for="guestMemo_${dateKey}">신청 메모</label>
             <input id="guestMemo_${dateKey}" type="text" maxlength="50" placeholder="메모 (선택) 예: 직장 동료, 배구 경력 2년 · 운영진만 봐요" enterkeyhint="done"
@@ -3065,8 +3087,8 @@
                       ${g.memo ? `<span class="block text-gray-600 mt-0.5">📝 ${escH(g.memo)}</span>` : ''}
                       ${guestVisitCount(g.name) ? `<span class="block text-indigo-700 mt-0.5">이전 참가 ${guestVisitCount(g.name)}회</span>` : ''}</span>
                     <span class="flex gap-1.5 shrink-0">
-                      <button onclick="window.approveRegularGuest('${d}', '${g.id}')" class="px-3 py-2 rounded-lg font-bold bg-emerald-600 text-white">승인</button>
-                      <button onclick="window.rejectRegularGuest('${d}', '${g.id}')" class="px-3 py-2 rounded-lg font-bold bg-white text-rose-600 border border-rose-200">거절</button>
+                      <button onclick="window.approveRegularGuest('${vxJ(d)}', '${vxJ(g.id)}')" class="px-3 py-2 rounded-lg font-bold bg-emerald-600 text-white">승인</button>
+                      <button onclick="window.rejectRegularGuest('${vxJ(d)}', '${vxJ(g.id)}')" class="px-3 py-2 rounded-lg font-bold bg-white text-rose-600 border border-rose-200">거절</button>
                     </span>
                   </div>`).join('')}
               </div>
@@ -3081,8 +3103,8 @@
                       ${g.memo ? `<span class="block text-gray-600 mt-0.5">📝 ${escH(g.memo)}</span>` : ''}
                       <span class="block text-rose-700 mt-0.5">사유: ${escH(g.rejectReason || '')}</span></span>
                     <span class="flex gap-1 shrink-0">
-                      <button onclick="window.approveRegularGuest('${g.date}', '${g.id}')" class="px-2.5 py-1.5 rounded-lg font-bold bg-white text-emerald-700 border border-emerald-200">승인으로 변경</button>
-                      <button onclick="window.removeRegularGuest('${g.date}', '${g.id}')" aria-label="거절 기록 지우기" class="w-8 h-8 rounded-lg text-gray-400 hover:text-rose-600 flex items-center justify-center">✕</button>
+                      <button onclick="window.approveRegularGuest('${vxJ(g.date)}', '${vxJ(g.id)}')" class="px-2.5 py-1.5 rounded-lg font-bold bg-white text-emerald-700 border border-emerald-200">승인으로 변경</button>
+                      <button onclick="window.removeRegularGuest('${vxJ(g.date)}', '${vxJ(g.id)}')" aria-label="거절 기록 지우기" class="w-8 h-8 rounded-lg text-gray-400 hover:text-rose-600 flex items-center justify-center">✕</button>
                     </span>
                   </div>`).join('')}
               </div>
@@ -3177,10 +3199,10 @@
           const canVote = isReg && !isEventPast(e) && currentUser && (currentUser.role === 'admin' || currentUser.role === 'member');
           return `<div class="v2-plate" style="padding:14px;border-radius:12px">
             <div class="flex items-center gap-2"><span class="v2-tag" style="background:${CAL_COLORS[t][0]};color:${CAL_COLORS[t][1]};${t === 'friendly' ? 'box-shadow:inset 0 0 0 1px #52525b' : ''}">${name}</span>${e.time ? `<span class="v2-num" style="font-size:20px;color:#FFB61E">${escH(e.time)}</span>` : ''}
-              <button onclick="window.openEventDetail('${e.id}')" class="v2-btn is-sm ml-auto">자세히</button></div>
+              <button onclick="window.openEventDetail('${vxJ(e.id)}')" class="v2-btn is-sm ml-auto">자세히</button></div>
             <p class="m-0 mt-2 text-base font-bold">${escH(e.title)}</p>
             <p class="m-0 mt-1 text-[13px]" style="color:#a1a1aa">${escH(e.location || '장소 미정')}</p>
-            ${canVote ? `<div class="grid grid-cols-3 gap-1.5 mt-3">${['참가', '불참', '미정'].map(st => `<button onclick="window.updateHomeAttendance('${e.date}', '${st}')" aria-pressed="${my === st}" class="vx-vote-btn ${my === st ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`).join('')}</div>` : ''}
+            ${canVote ? `<div class="grid grid-cols-3 gap-1.5 mt-3">${['참가', '불참', '미정'].map(st => `<button onclick="window.updateHomeAttendance('${vxJ(e.date)}', '${vxJ(st)}')" aria-pressed="${my === st}" class="vx-vote-btn ${my === st ? 'is-on is-' + ({ '참가': 'yes', '불참': 'no', '미정': 'maybe' })[st] : ''}">${st}</button>`).join('')}</div>` : ''}
           </div>`;
         }).join('')}
         </div>
@@ -3477,7 +3499,7 @@
         <div data-pc="board-card" class="v2-boardwrap">
           <div data-pc="board-tabs" role="tablist" aria-label="게시판 종류" class="v2-tabs">
             ${categories.map(cat => `
-              <button role="tab" aria-selected="${currentBoardCategory === cat}" onclick="window.changeCategory('${cat}')" class="${currentBoardCategory === cat ? 'is-on' : ''}">${({ '영상게시판': '영상', '🔒 익명 건의사항': '익명 건의' })[cat] || cat}</button>
+              <button role="tab" aria-selected="${currentBoardCategory === cat}" onclick="window.changeCategory('${vxJ(cat)}')" class="${currentBoardCategory === cat ? 'is-on' : ''}">${({ '영상게시판': '영상', '🔒 익명 건의사항': '익명 건의' })[cat] || cat}</button>
             `).join('')}
           </div>
 
@@ -3502,14 +3524,14 @@
             ${pagedPosts.length === 0 && bq ? emptyHTML('찾는 영상이 없어요. 다른 낱말로 검색해 보세요.', '검색어 지우기', "window.boardSearchClear()") : ''}
             ${pagedPosts.length === 0 && !bq ? emptyHTML(isSuggestionTab ? emptyMessage : (currentBoardCategory === '영상게시판' ? '아직 올라온 영상이 없어요.' : '아직 올라온 글이 없어요.'), (currentUser && !(isSuggestionTab && currentUser.role === 'admin') && (currentBoardCategory !== '공지사항' || currentUser.role === 'admin')) ? (isSuggestionTab ? '건의사항 쓰기' : currentBoardCategory === '영상게시판' ? '영상 올리기' : '첫 글 쓰기') : '', "window.openWritePostModal()") : ''}
             ${pagedPosts.map(p => {
-              const clickAction = (p.category === '영상게시판' && p.videoUrl) ? `window.openYouTubeLink('${p.videoUrl}')` : `window.openPostDetail('${p.id}')`;
+              const clickAction = (p.category === '영상게시판' && p.videoUrl) ? `window.openYouTubeLink('${vxJ(p.videoUrl)}')` : `window.openPostDetail('${vxJ(p.id)}')`;
               const canDelete = currentUser && (currentUser.role === 'admin' || currentUser.name === p.author || p.mine === true);
               const canEdit = currentUser && (p.mine === true || (p.category !== '🔒 익명 건의사항' && p.author === currentUser.name));
               const isNew = p.date && Math.round((new Date(getTodayString()) - new Date(p.date)) / 86400000) <= 3;
               const excerpt = escH((p.content || '').replace(/\s+/g, ' ').trim().slice(0, 80));
               const isDetail = clickAction.startsWith('window.openPostDetail');
               return `
-                <div ${isDetail ? `data-pc-post="${p.id}"` : ''} class="v2-post" role="button" tabindex="0" onclick="${clickAction}" onkeydown="if(event.key==='Enter')this.click()">
+                <div ${isDetail ? `data-pc-post="${escH(p.id)}"` : ''} class="v2-post" role="button" tabindex="0" onclick="${clickAction}" onkeydown="if(event.key==='Enter')this.click()">
                   <p class="t">${isNew ? '<span class="v2-tag is-red">NEW</span>' : ''}<span class="v2-ell">${escH(p.title)}</span></p>
                   ${excerpt ? `<p class="x">${excerpt}</p>` : ''}
                   <p class="m">
@@ -3520,8 +3542,8 @@
                     ${p.videoUrl ? '<span class="v2-tag is-red">YouTube</span>' : ''}
                     ${p.image ? '<span class="v2-tag is-soft">사진</span>' : ''}
                     ${!isDetail ? `<span class="ml-auto flex gap-1.5">
-                      ${canEdit ? `<button onclick="event.stopPropagation(); window.openEditPost('${p.id}')" class="v2-btn is-sm">수정</button>` : ''}
-                      ${canDelete ? `<button onclick="event.stopPropagation(); window.deletePostByAdmin('${p.id}', '${p.category}')" class="v2-btn is-sm" style="color:var(--vg-red-text)">삭제</button>` : ''}
+                      ${canEdit ? `<button onclick="event.stopPropagation(); window.openEditPost('${vxJ(p.id)}')" class="v2-btn is-sm">수정</button>` : ''}
+                      ${canDelete ? `<button onclick="event.stopPropagation(); window.deletePostByAdmin('${vxJ(p.id)}', '${vxJ(p.category)}')" class="v2-btn is-sm" style="color:var(--vg-red-text)">삭제</button>` : ''}
                     </span>` : ''}
                   </p>
                 </div>
@@ -4036,7 +4058,7 @@
             <div>
               ${myPosts.length === 0 ? emptyHTML('아직 쓴 글이 없어요.', '게시판 가기', "window.switchTab('board', '자유게시판')") : ''}
               ${pagedMyPosts.map(p => `
-                <button onclick="window.openPostDetail('${p.id}')" class="v2-row"><span class="v2-ell font-bold">${escH(p.title)}</span><span class="text-xs v2-mut shrink-0">${(p.date || '').substring(5)}</span></button>
+                <button onclick="window.openPostDetail('${vxJ(p.id)}')" class="v2-row"><span class="v2-ell font-bold">${escH(p.title)}</span><span class="text-xs v2-mut shrink-0">${(p.date || '').substring(5)}</span></button>
               `).join('')}
             </div>
             ${renderPaginationUI(myPosts.length, 5, pageState.myPosts, 'changeMyPostsPage')}
@@ -4048,7 +4070,7 @@
             <div>
               ${myComments.length === 0 ? emptyHTML('아직 남긴 댓글이 없어요.', '최신 글 보러 가기', "window.switchTab('board')") : ''}
               ${pagedMyComments.map(c => `
-                <button onclick="window.openPostDetail('${c.postId}')" class="v2-row"><span class="v2-ell">${escH(c.text)}</span><span class="text-xs v2-mut shrink-0">${(c.date || '').substring(5)}</span></button>
+                <button onclick="window.openPostDetail('${vxJ(c.postId)}')" class="v2-row"><span class="v2-ell">${escH(c.text)}</span><span class="text-xs v2-mut shrink-0">${(c.date || '').substring(5)}</span></button>
               `).join('')}
             </div>
             ${renderPaginationUI(myComments.length, 5, pageState.myComments, 'changeMyCommentsPage')}
@@ -4074,6 +4096,8 @@
         return;
       }
 
+      /* 비밀번호 칸: 운영진 화면을 열 때 한 번 받아 와요 */
+      if (!memberPwLoaded) loadMemberPw().then(() => { if (currentTab === 'admin') refreshCurrentTab(); }).catch(e => console.warn('비밀번호 불러오기 실패', e));
       const sortedMembers = sortMembers(sampleData.members);
       const sortedEvents = sortEventsByDate(sampleData.events);
       
@@ -4179,7 +4203,7 @@
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2 mb-1">
                           <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-xs font-bold text-gray-900 truncate">${r.name}</span>
+                            <span class="text-xs font-bold text-gray-900 truncate">${escH(r.name)}</span>
                             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.role === 'admin' ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-200 text-gray-700'}">${roleLabels[r.role] || '일반회원'}</span>
                             ${r.qualified === false ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 shrink-0">집계 중 ${r.total}/${r.need}</span>` : ''}
                             ${r.joinDate ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 shrink-0">가입 ${r.joinDate.substring(2)}</span>` : ''}
@@ -4281,11 +4305,11 @@
                         </span>
                       </td>
                       <td class="p-2.5 text-[11px] text-gray-600">${m.joinDate || '<span class="text-gray-400">처음부터</span>'}</td>
-                      <td class="p-2.5 font-mono text-gray-600 font-bold">${m.password || '0000'}</td>
+                      <td class="p-2.5 font-mono text-gray-600 font-bold">${memberPwLoaded ? escH(memberPw[m.id] || '0000') : '…'}</td>
                       <td class="p-2.5 text-right space-x-1">
-                        <button onclick="window.openEditMemberModal('${m.id}', '${m.name}', '${m.role}', '${m.password || '0000'}')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded-lg font-bold border border-gray-200">수정</button>
-                        <button onclick="window.handleResetPassword('${m.name}')" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 px-2 py-1 rounded-lg font-bold border border-amber-200">초기화</button>
-                        <button onclick="window.handleDeleteMember('${m.name}')" class="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-600 px-2 py-1 rounded-lg font-bold border border-rose-200">삭제</button>
+                        <button onclick="window.openEditMemberModal('${vxJ(m.id)}', '${vxJ(m.name)}', '${vxJ(m.role)}')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded-lg font-bold border border-gray-200">수정</button>
+                        <button onclick="window.handleResetPassword('${vxJ(m.name)}')" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 px-2 py-1 rounded-lg font-bold border border-amber-200">초기화</button>
+                        <button onclick="window.handleDeleteMember('${vxJ(m.name)}')" class="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-600 px-2 py-1 rounded-lg font-bold border border-rose-200">삭제</button>
                       </td>
                     </tr>
                   `).join('')}
@@ -4309,11 +4333,11 @@
                       <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${evt.type === 'match' ? 'bg-amber-100 text-amber-800' : evt.type === 'friendly' ? 'bg-emerald-100 text-emerald-800' : evt.type === 'dinner' ? 'bg-amber-100 text-amber-800' : evt.type === 'etc' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${categoryNames[evt.type] || '정기'}</span>
                       <span class="font-bold text-gray-900 truncate">${escH(evt.title)}</span>
                     </div>
-                    <p class="text-[11px] text-gray-500 mt-0.5">${evt.date} (${evt.time || ''}) | ${evt.location || '장소미정'}</p>
+                    <p class="text-[11px] text-gray-500 mt-0.5">${escH(evt.date)} (${escH(evt.time || '')}) | ${escH(evt.location || '장소미정')}</p>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
-                    <button onclick="window.openEditEventModal('${evt.id}')" class="text-[10px] bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2 py-1 rounded border border-indigo-200 font-bold">✏️ 수정</button>
-                    <button onclick="window.handleDeleteEvent('${evt.id}')" class="text-[10px] bg-rose-50 text-rose-600 hover:bg-rose-100 px-2 py-1 rounded border border-rose-200 font-bold">삭제</button>
+                    <button onclick="window.openEditEventModal('${vxJ(evt.id)}')" class="text-[10px] bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2 py-1 rounded border border-indigo-200 font-bold">✏️ 수정</button>
+                    <button onclick="window.handleDeleteEvent('${vxJ(evt.id)}')" class="text-[10px] bg-rose-50 text-rose-600 hover:bg-rose-100 px-2 py-1 rounded border border-rose-200 font-bold">삭제</button>
                   </div>
                 </div>
               `).join('')}
@@ -4341,9 +4365,9 @@
                   <div class="flex justify-between items-center p-2 bg-gray-50 rounded-xl text-xs">
                     <span class="font-bold text-gray-800">${escH(m.name)}</span>
                     <div class="flex gap-1.5">
-                      <button onclick="window.updateAdminMemberAttendance('${m.name}', '참가')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '참가' ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-600'}">참가</button>
-                      <button onclick="window.updateAdminMemberAttendance('${m.name}', '불참')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '불참' ? 'bg-rose-600 text-white' : 'bg-white border text-gray-600'}">불참</button>
-                      <button onclick="window.updateAdminMemberAttendance('${m.name}', '미정')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '미정' ? 'bg-amber-500 text-white' : 'bg-white border text-gray-600'}">미정</button>
+                      <button onclick="window.updateAdminMemberAttendance('${vxJ(m.name)}', '참가')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '참가' ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-600'}">참가</button>
+                      <button onclick="window.updateAdminMemberAttendance('${vxJ(m.name)}', '불참')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '불참' ? 'bg-rose-600 text-white' : 'bg-white border text-gray-600'}">불참</button>
+                      <button onclick="window.updateAdminMemberAttendance('${vxJ(m.name)}', '미정')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '미정' ? 'bg-amber-500 text-white' : 'bg-white border text-gray-600'}">미정</button>
                     </div>
                   </div>
                 `;
@@ -4364,7 +4388,7 @@
                 <div class="p-3 bg-gray-50 rounded-xl text-xs space-y-1">
                   <div class="flex justify-between items-center">
                     <span class="font-bold text-indigo-950">${s.date} 접수${s.edited ? ' (수정됨)' : ''}</span>
-                    <button onclick="window.deleteSuggestion('${s.id}')" class="text-[10px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded font-bold border border-rose-200">삭제</button>
+                    <button onclick="window.deleteSuggestion('${vxJ(s.id)}')" class="text-[10px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded font-bold border border-rose-200">삭제</button>
                   </div>
                   <p class="text-gray-700 leading-relaxed">${escH(s.text)}</p>
                 </div>
@@ -4449,7 +4473,7 @@
       refresh: refreshCurrentTab,
       esc: escH, badges: getMemberBadges, rank: getAttendanceRanking, past: getPastRegularEventsAsc,
       eligible: isEligibleEvent, reactions: () => reactionsByDate,
-      bumpMembers, roleLabels,
+      bumpMembers, roleLabels, loadMemberPw,
       pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */

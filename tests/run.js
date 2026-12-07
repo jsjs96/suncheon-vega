@@ -48,7 +48,7 @@ const errors = [];
       }
       return route.abort();   /* 글꼴 등 바깥 주소는 막음 (시험에는 필요 없음) */
     });
-    const data = seed(); Object.assign(data.polls, opts.polls || {});
+    const data = seed(); Object.assign(data.polls, opts.polls || {}); Object.assign(data.members, opts.members || {});
     await ctx.addInitScript(([data, user, dark]) => {
       window.__FAKE = JSON.parse(data);
       localStorage.setItem('vxDark', dark ? '1' : '0');
@@ -248,6 +248,31 @@ const errors = [];
   /* ---------- 로그인 안 한 사람 ---------- */
   const g = await open(null, { polls: shared });
   ok(await g.locator('[data-pc="vote"]').count() === 1, '로그인 전 홈 정상');
+
+  /* ---------- 보안: 로그인 · 비밀번호 · 이상한 이름 ---------- */
+  ok(await g.evaluate(() => window.__vega.sampleData.members.length > 0 && window.__vega.sampleData.members.every(m => !('password' in m))), '휴대폰 명단에는 비밀번호가 없음');
+  ok(await g.evaluate(() => !(localStorage.getItem('vxMem2') || '').includes('password') && !localStorage.getItem('vxMem1')), '휴대폰 저장본에도 비밀번호가 없음');
+  const tryLogin = async (pg, name, pass) => { await pg.evaluate(() => window.openLoginModal()); await pg.fill('#loginName', name); await pg.fill('#loginPass', pass); await pg.click('#loginModal button[type=submit]'); await pg.waitForTimeout(400); };
+  await tryLogin(g, '운영진', '0000');
+  ok(await g.evaluate(() => !window.__FAKE.members['운영진'] && !window.__vega.user()), "'운영진' 이름으로 관리자가 저절로 생기지 않음");
+  ok((await g.locator('.vxd').textContent()).includes('등록되지 않은'), '없는 이름은 등록 안 됐다고 안내');
+  await g.click('.vxd .is-ok'); await g.waitForTimeout(100);
+  await tryLogin(g, '김민수', '9999');
+  ok(await g.evaluate(() => !window.__vega.user()), '비밀번호가 틀리면 로그인 안 됨');
+  await g.click('.vxd .is-ok'); await g.waitForTimeout(100);
+  await tryLogin(g, '김민수', '1');
+  ok(await g.evaluate(() => (window.__vega.user() || {}).name === '김민수'), '등록된 회원은 로그인 됨');
+  ok(await g.evaluate(async () => Object.keys(await window.__vega.loadMemberPw()).length === 0), '일반 회원은 비밀번호 목록을 받지 않음');
+
+  const EVIL = "악당');window.__pwned=1;('\"<img src=x onerror=window.__pwned=2>";
+  const x = await open({ name: '최지상', role: 'admin' }, { members: { [EVIL]: { name: EVIL, role: 'member', password: '1234', number: 9, joinDate: '2025-01-01' } } });
+  const pw = await x.evaluate(() => window.__vega.loadMemberPw());
+  ok(pw['김민수'] === '1' && pw[EVIL] === '1234', '운영진은 비밀번호를 볼 수 있음');
+  for (const t of ['home', 'calendar', 'board', 'myinfo', 'admin']) { await x.evaluate((s) => window.switchTab(s), t); await x.waitForTimeout(250); }
+  await x.evaluate(() => window.vxAdmGo('members')); await x.waitForTimeout(300);
+  const clicked = await x.evaluate(() => { const b = [...document.querySelectorAll('button[onclick*="openEditMemberModal"]')].find(b => b.getAttribute('onclick').includes('악당')); if (b) b.click(); return !!b; });
+  ok(clicked && (await x.inputValue('#editMemberName')) === EVIL, '따옴표 들어간 이름도 정보 수정 창에 그대로 열림');
+  ok(await x.evaluate(() => window.__pwned === undefined), '이상한 이름이 코드로 실행되지 않음');
 
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();

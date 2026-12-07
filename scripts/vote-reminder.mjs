@@ -1,7 +1,11 @@
 /* VEGA 정기운동 투표 알림 보내기 (GitHub Actions에서 실행)
    - 오늘(한국 날짜) 정기운동이 있으면, 아직 투표하지 않은 운영진·일반회원 중 '투표 알림'을 켠 기기에만 알림을 보냅니다.
    - 필요한 것: 저장소 Settings → Secrets → FIREBASE_SERVICE_ACCOUNT (Firebase 서비스 계정 키 JSON 전체)
-   - 시험 발송: Actions 탭에서 수동 실행할 때 test_name에 이름을 넣으면 그 사람에게만 시험 알림을 보냅니다. */
+   - 시험 발송: Actions 탭에서 수동 실행할 때 test_name에 이름을 넣으면 그 사람에게만 시험 알림을 보냅니다.
+   - [수정] GitHub 예약 실행은 몇 시간씩 늦게 시작될 때가 있어요. 그래서
+       · 오후 1시~4시 사이에 여러 번 실행되게 예약하고, 그날 처음 도착한 실행만 보내요 (meta/voteReminder에 보낸 날짜 기록).
+       · 한국 시간 오후 12시~6시 사이가 아니거나 운동 시작 30분 전이 지났으면 보내지 않아요 (늦은 밤·다음 날 잘못 보내기 방지).
+       · Actions 탭에서 직접 실행하면 시간 제한 없이 바로 보내요. */
 import admin from 'firebase-admin';
 
 const APP_URL = 'https://jsjs96.github.io/suncheon-vega/';
@@ -11,9 +15,18 @@ if (!raw) { console.error('FIREBASE_SERVICE_ACCOUNT 비밀값이 없어요. 저�
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
 const db = admin.firestore();
 
-const kstToday = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const kstNow = new Date(Date.now() + 9 * 3600e3);   /* 한국 시간 (UTC 기준 값으로 읽음) */
+const kstToday = kstNow.toISOString().slice(0, 10);
+const kstMin = kstNow.getUTCHours() * 60 + kstNow.getUTCMinutes();
+const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const date = (process.env.FORCE_DATE || '').trim() || kstToday;
 const testName = (process.env.TEST_NAME || '').trim();
+const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || !!(process.env.FORCE_DATE || '').trim();
+const SEND_FROM = 12 * 60, SEND_UNTIL = 18 * 60, BEFORE_START = 30;
+if (!manual && !testName && (kstMin < SEND_FROM || kstMin >= SEND_UNTIL)) {
+  console.log(`지금 한국 시간 ${hm(kstMin)}: 보내는 시간(${hm(SEND_FROM)}~${hm(SEND_UNTIL)})이 아니라서 보내지 않아요. (GitHub 예약 실행이 늦게 시작됨)`);
+  process.exit(0);
+}
 
 const [evSnap, voteSnap, memSnap, tokSnap] = await Promise.all([
   db.collection('events').where('date', '==', date).get(),
@@ -23,6 +36,25 @@ const [evSnap, voteSnap, memSnap, tokSnap] = await Promise.all([
 ]);
 const evt = evSnap.docs.map(d => d.data()).find(e => e.type === 'regular');
 if (!evt && !testName) { console.log(`${date}: 정기운동이 없어서 보내지 않아요.`); process.exit(0); }
+
+/* 운동 시작 30분 전이 지났으면 보내지 않음 (예약 실행이 늦게 시작된 경우) */
+const startM = (() => { const m = /^(\d{1,2}):(\d{2})/.exec((evt && evt.time) || ''); return m ? +m[1] * 60 + +m[2] : null; })();
+if (!manual && !testName && startM != null && kstMin >= startM - BEFORE_START) {
+  console.log(`${date}: 운동 시작(${evt.time}) 30분 전이 지나서 보내지 않아요. 지금 ${hm(kstMin)}`);
+  process.exit(0);
+}
+
+/* 하루에 한 번만: 여러 번 예약된 실행 중 먼저 온 것만 보내요 */
+const markRef = db.collection('meta').doc('voteReminder');
+if (!testName) {
+  const claimed = await db.runTransaction(async (tx) => {
+    const m = await tx.get(markRef);
+    if (!manual && m.exists && m.data().lastDate === date) return false;
+    tx.set(markRef, { lastDate: date, at: admin.firestore.FieldValue.serverTimestamp(), by: manual ? 'manual' : 'schedule' }, { merge: true });
+    return true;
+  });
+  if (!claimed) { console.log(`${date}: 오늘 알림은 이미 보냈어요. 건너뛰어요.`); process.exit(0); }
+}
 
 const votes = (voteSnap.exists && voteSnap.data().votes) || {};
 const attend = Object.values(votes).filter(v => v === '참가').length;
@@ -51,4 +83,8 @@ for (const t of tokens) {
   }
 }
 console.log(`보냄 ${ok} · 만료되어 정리 ${gone} · 실패 ${fail}`);
-if (fail && !ok) process.exit(1);
+if (fail && !ok) {
+  /* 하나도 못 보냈으면 '보냈음' 표시를 지워서 다음 예약 실행이 다시 시도하게 */
+  if (!testName) await markRef.set({ lastDate: '' }, { merge: true }).catch(() => {});
+  process.exit(1);
+}

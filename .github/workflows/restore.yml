@@ -1,0 +1,51 @@
+# 백업으로 데이터를 되살려요. (누가 데이터를 지우거나 망가뜨렸을 때)
+# 쓰는 법: Actions 탭 → '데이터 되살리기' → Run workflow
+#   1) 'backup_run_id'에 되살릴 날짜의 '자동 백업' 실행 번호를 넣어요.
+#      (자동 백업 목록에서 그 날짜를 누르면 주소 끝의 .../actions/runs/숫자 → 그 숫자)
+#   2) 처음엔 'dry_run'을 yes로 두고 돌려서 개수를 확인한 뒤, no로 다시 돌리면 실제로 되살려요.
+# 백업에 있는 문서는 그때 내용으로 덮어쓰고, 그 뒤에 새로 생긴 문서는 그대로 둬요.
+name: 데이터 되살리기
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "되살릴 '자동 백업' 실행 번호 (주소의 /actions/runs/ 뒤 숫자)"
+        required: true
+      collections:
+        description: '일부만 되살리기: 모음 이름을 쉼표로 (예: posts,comments). 비우면 전부'
+        required: false
+      dry_run:
+        description: 'yes = 연습 (개수만 확인), no = 실제로 되살리기'
+        required: true
+        default: 'yes'
+        type: choice
+        options: ['yes', 'no']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-package-lock firebase-admin@12
+      - uses: actions/download-artifact@v4
+        with:
+          name: vega-backup
+          path: backup-in
+          run-id: ${{ github.event.inputs.backup_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: 되살리기
+        run: node scripts/restore.mjs "$(ls backup-in/*.enc | head -n 1)"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+          COLLECTIONS: ${{ github.event.inputs.collections }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == 'yes' && '1' || '0' }}

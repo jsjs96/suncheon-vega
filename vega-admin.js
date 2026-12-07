@@ -156,13 +156,13 @@ function vxAdmChrome() {
   if (top.dataset.h !== topHtml) { top.dataset.h = topHtml; top.innerHTML = topHtml; }
   const pend = V.pendingGuests ? V.pendingGuests() : 0;
   if (!bar) { bar = document.createElement('nav'); bar.id = 'vxAdmBar'; bar.setAttribute('aria-label', '관리자 메뉴'); document.body.appendChild(bar); }
-  const barHtml = VX_ADM_SECS.map(s => `<button type="button" class="${s.id === cur.id ? 'is-on' : ''}" ${s.id === cur.id ? 'aria-current="page"' : ''} onclick="vxAdmGo('${s.id}')">${s.id === 'home' && pend ? '<span class="vx-adm-dot" aria-hidden="true"></span>' : ''}${vxAdmIco(s.ico)}${s.name}</button>`).join('');
+  const barHtml = VX_ADM_SECS.map(s => `<button type="button" class="${s.id === cur.id ? 'is-on' : ''}" ${s.id === cur.id ? 'aria-current="page"' : ''} onclick="vxAdmGo('${vxJ(s.id)}')">${s.id === 'home' && pend ? '<span class="vx-adm-dot" aria-hidden="true"></span>' : ''}${vxAdmIco(s.ico)}${s.name}</button>`).join('');
   if (bar.dataset.h !== barHtml) { bar.dataset.h = barHtml; bar.innerHTML = barHtml; }
   if (!side) { side = document.createElement('aside'); side.id = 'vxAdmSide'; side.setAttribute('aria-label', '관리자 메뉴'); document.body.appendChild(side); }
   const sideHtml = `<div class="vx-adm-sbrand"><b>VEGA</b><span>관리자</span></div>${back}
     ${VX_ADM_SECS.map(s => `<p class="vx-adm-sh">${s.pc}</p>
-      <button type="button" class="vx-adm-si ${s.id === cur.id ? 'is-on' : ''}" onclick="vxAdmGo('${s.id}')">${s.id === 'home' ? '요약 · 할 일' : s.id === 'members' ? '회원 명단' : s.id === 'more' ? '전체 보기' : s.id === 'run' ? '전체 보기' : '일정 관리'}${s.id === 'home' && pend ? `<span class="vx-adm-n">${pend}</span>` : ''}</button>
-      ${s.id === 'home' || s.id === 'schedule' || s.id === 'members' ? '' : s.cards.map(c => `<button type="button" class="vx-adm-si is-sub" onclick="vxAdmGo('${s.id}', '${c}')">${vxAdmLabel[c] || c}</button>`).join('')}`).join('')}`;
+      <button type="button" class="vx-adm-si ${s.id === cur.id ? 'is-on' : ''}" onclick="vxAdmGo('${vxJ(s.id)}')">${s.id === 'home' ? '요약 · 할 일' : s.id === 'members' ? '회원 명단' : s.id === 'more' ? '전체 보기' : s.id === 'run' ? '전체 보기' : '일정 관리'}${s.id === 'home' && pend ? `<span class="vx-adm-n">${pend}</span>` : ''}</button>
+      ${s.id === 'home' || s.id === 'schedule' || s.id === 'members' ? '' : s.cards.map(c => `<button type="button" class="vx-adm-si is-sub" onclick="vxAdmGo('${vxJ(s.id)}', '${vxJ(c)}')">${vxAdmLabel[c] || c}</button>`).join('')}`).join('')}`;
   if (side.dataset.h !== sideHtml) { side.dataset.h = sideHtml; side.innerHTML = sideHtml; }
 }
 window.addEventListener('resize', () => { if (vxAdmIsOn()) vxAdmChrome(); });
@@ -268,11 +268,11 @@ function vxAdmPills(r) {
   else p.push(`<span class="vx-pill is-mute">${vxAgo(r.days)}</span>`);
   return p.join('');
 }
-const vxEsq = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+const vxEsq = (s) => window.vxJ(s);   /* 따옴표·꺾쇠까지 막는 공용 함수 사용 */
 function vxAdmActs(r) {
   const n = vxEsq(r.name), id = vxEsq(r.m.id);
   return `${r.target && !r.push ? `<button type="button" class="v2-btn is-red is-sm" onclick="vxAdmCopyOne('${n}')">알림 안내 복사</button>` : ''}
-    <button type="button" class="v2-btn is-sm" onclick="openEditMemberModal('${id}','${n}','${r.role}')">정보 수정</button>
+    <button type="button" class="v2-btn is-sm" onclick="openEditMemberModal('${id}','${n}','${vxJ(r.role)}')">정보 수정</button>
     <button type="button" class="v2-btn is-sm" onclick="handleResetPassword('${n}')">비밀번호 초기화</button>
     <button type="button" class="v2-btn is-sm vx-adm-del" onclick="handleDeleteMember('${n}')">삭제</button>`;
 }
@@ -299,7 +299,7 @@ function vxAdmListHTML() {
   const list = rows.map(r => {
     const open = vxAdmOpenRow === r.name;
     return `<div class="vx-adm-mrow ${open ? 'is-open' : ''} ${r.role === 'rest' ? 'is-rest' : ''}">
-      <button type="button" class="vx-adm-mbtn" aria-expanded="${open}" onclick="vxAdmRow('${vxEsq(r.name)}')"><span class="vx-adm-no ${r.no ? '' : 'is-none'}">${r.no ? V.esc(r.no) : r.role === 'coach' ? 'C' : '-'}</span><span class="vx-adm-nm">${V.esc(r.name)}<small>${vxRoleName[r.role] || ''}</small></span><span class="vx-adm-pills">${vxAdmPills(r)}</span></button>
+      <button type="button" class="vx-adm-mbtn" aria-expanded="${open}" onclick="vxAdmRow('${vxJ(r.name)}')"><span class="vx-adm-no ${r.no ? '' : 'is-none'}">${r.no ? V.esc(r.no) : r.role === 'coach' ? 'C' : '-'}</span><span class="vx-adm-nm">${V.esc(r.name)}<small>${vxRoleName[r.role] || ''}</small></span><span class="vx-adm-pills">${vxAdmPills(r)}</span></button>
       ${open ? `<div class="vx-adm-detail"><dl><div><dt>출석률</dt><dd>${r.rate === undefined ? '-' : Math.round(r.rate) + '%'}</dd></div><div><dt>마지막 접속</dt><dd>${vxAgo(r.days)}</dd></div><div><dt>가입</dt><dd>${r.m.joinDate ? V.esc(r.m.joinDate.slice(2, 7).replace('-', '.')) : '-'}</dd></div></dl><div class="vx-adm-acts">${vxAdmActs(r)}</div></div>` : ''}
     </div>`;
   }).join('') || '<p class="vx-adm-empty">해당하는 회원이 없어요.</p>';
@@ -396,8 +396,8 @@ function vxAdmLayout(root, cards) {
     window.memberExcelDownload = async () => {
       if (!V.user() || V.user().role !== 'admin') return;
       try {
-        const { writeXlsx } = await xlLib();
-        const rows = [XL_COLS, ...sortMembers(sampleData.members).map(m => [m.name, roleLabels[m.role] || '일반회원', m.number != null ? String(m.number) : '', m.joinDate || '', m.password || '0000'])];
+        const [{ writeXlsx }, pw] = await Promise.all([xlLib(), V.loadMemberPw()]);   /* 비밀번호는 휴대폰에 저장하지 않아서 이때 받아 와요 */
+        const rows = [XL_COLS, ...sortMembers(sampleData.members).map(m => [m.name, roleLabels[m.role] || '일반회원', m.number != null ? String(m.number) : '', m.joinDate || '', pw[m.id] || '0000'])];
         const blob = writeXlsx(rows, { sheet: '회원명단', widths: [14, 10, 8, 14, 10] });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -412,7 +412,10 @@ function vxAdmLayout(root, cards) {
       const file = input.files && input.files[0];
       input.value = '';
       if (!file || !V.user() || V.user().role !== 'admin') return;
-      let rows;
+      let rows, pw;
+      try {
+        pw = await V.loadMemberPw(true);
+      } catch (e) { console.error(e); return alert('회원 정보를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
       try {
         const lib = await xlLib();
         rows = /\.csv$/i.test(file.name) ? await lib.readCsv(file) : await lib.readXlsx(file);
@@ -446,7 +449,7 @@ function vxAdmLayout(root, cards) {
         if (pass && !/^\d{4}$/.test(pass)) { errors.push(`${line}줄 ${name}: 비밀번호는 숫자 4자리여야 해요`); return; }
         const data = { name, role, number, joinDate: join };
         if (!ex) { data.password = pass || '0000'; adds.push(data); return; }
-        if (pass && pass !== (ex.password || '0000')) data.password = pass;
+        if (pass && pass !== (pw[ex.id] || '0000')) data.password = pass;
         const diff = [];
         if (role !== ex.role) diff.push(`역할 ${roleLabels[ex.role] || ex.role} → ${roleLabels[role]}`);
         if (number !== (ex.number != null ? String(ex.number) : '')) diff.push(`배번 ${ex.number || '-'} → ${number || '-'}`);
@@ -501,8 +504,14 @@ function vxAdmLayout(root, cards) {
       const name = document.getElementById('addMemberName').value.trim();
       const role = document.getElementById('addMemberRole').value;
       const pass = document.getElementById('addMemberPassword').value.trim();
+      if (!name) return alert('이름을 입력해 주세요.');
+      if (/[\/.#$\[\]]/.test(name)) return alert('이름에 / . # $ [ ] 는 쓸 수 없어요.');
+      if (!/^\d{4}$/.test(pass)) return alert('비밀번호는 숫자 4자리여야 해요.');
+      if (sampleData.members.some(m => m.name === name)) return alert('이미 같은 이름의 회원이 있어요.');
 
-      await setDoc(doc(db, "members", name), { name, role, password: pass, joinDate: document.getElementById('addMemberJoinDate').value || '', number: (document.getElementById('addMemberNumber').value || '').trim() }); bumpMembers();
+      try {
+        await setDoc(doc(db, "members", name), { name, role, password: pass, joinDate: document.getElementById('addMemberJoinDate').value || '', number: (document.getElementById('addMemberNumber').value || '').trim() }); bumpMembers();
+      } catch (err) { console.error(err); return alert('회원을 등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
       alert('새 회원이 등록되었습니다.');
       window.closeAddMemberModal();
     };
