@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const FC = path.join(__dirname, 'node_modules', 'fullcalendar', 'index.global.min.js');
 const ds = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const seed = () => ({
-  members: Object.fromEntries([['최지상', 'admin'], ['김민수', 'member'], ['박준영', 'member'], ['이도현', 'member'], ['코치님', 'coach'], ['한지민', 'rest']].map(([n, r]) => [n, { role: r, password: '1', number: 1, joinDate: '2025-01-01' }])),
+  members: Object.fromEntries([['최지상', 'admin'], ['김민수', 'member'], ['박준영', 'member'], ['이도현', 'member'], ['코치님', 'coach'], ['한지민', 'rest']].map(([n, r]) => [n, { name: n, role: r, password: '1', number: 1, joinDate: '2025-01-01' }])),
   meta: { members: { v: 'a1' } },
   events: {
     e1: { type: 'regular', title: '정기운동', date: ds(2), time: '18:30', location: '순천 조례초' },
@@ -141,9 +141,25 @@ const errors = [];
   await a.evaluate(() => window.switchTab('calendar')); await a.waitForTimeout(500);
   ok(await a.locator('.fc').count() > 0, '캘린더 화면 그려짐');
 
+  /* ---------- 관리자 페이지 (운영진만 받는 vega-admin.js) ---------- */
+  ok(await a.evaluate(() => typeof window.vxEnhanceAdmin === 'function' && typeof window.memberExcelDownload === 'function'), '운영진은 관리자 코드를 받음');
+  await a.evaluate(() => window.switchTab('admin')); await a.waitForTimeout(600);
+  ok(await a.locator('#vxAdmTop').count() === 1 && await a.locator('#vxAdmDash').count() === 1, '관리자 페이지 열림 (한눈에)');
+  for (const sec of ['run', 'members', 'schedule', 'more', 'home']) { await a.evaluate((s) => window.vxAdmGo(s), sec); await a.waitForTimeout(250); }
+  ok(await a.locator('#vxAdmBar button').count() === 5, '관리자 메뉴 5개 전환');
+  await a.evaluate(() => window.vxAdmGo('members')); await a.waitForTimeout(300);
+  ok((await a.locator('#vxAdmDash').textContent()).includes('김민수'), '관리자 회원 목록');
+  await a.evaluate(() => window.openAddEventModal()); await a.waitForTimeout(200);
+  ok(await a.locator('#addEventModal:not(.hidden)').count() === 1, '일정 추가 창 열림 (옮긴 코드)');
+  await a.evaluate(() => window.closeAddEventModal());
+  await a.evaluate(() => window.vxAdmBack()); await a.waitForTimeout(400);
+  ok(await a.evaluate(() => window.__vega.tab()) !== 'admin' && await a.locator('#vxAdmTop').count() === 0, '관리자 페이지에서 앱으로 돌아옴');
+  await a.evaluate(() => window.switchTab('home')); await a.waitForTimeout(300);
+
   /* ---------- 일반 회원 ---------- */
   const m = await open({ name: '김민수', role: 'member' }, { polls: shared });
   ok((await m.locator('#vpHome .vp-row').count()) === 3, '회원도 진행 중인 투표 3개를 봄');
+  ok(await m.evaluate(() => typeof window.vxEnhanceAdmin === 'undefined' && typeof window.memberExcelDownload === 'undefined'), '일반 회원은 관리자 코드를 받지 않음');
   await m.click('#vpHome >> text=+ 투표 만들기');
   ok(await m.locator('#vpCreateModal .vp-seg').count() === 0, '회원은 자유 투표만 만들 수 있음');
   await m.fill('#vpTitle', '회원 투표');

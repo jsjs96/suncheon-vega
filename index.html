@@ -20,8 +20,7 @@
 
   <title>순천 VEGA 배구동호회</title>
   <!-- Tailwind CSS: CDN(실행 중 생성) 대신 미리 빌드한 vega-tw.css 사용 → </head> 바로 위에서 불러옵니다 -->
-  <!-- FullCalendar: defer로 화면 그리기를 막지 않게 (앱 스크립트보다 먼저 실행됨) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+  <!-- [개선] FullCalendar(약 280KB)는 앱을 켤 때 받지 않고, 일정 탭을 열 때(또는 앱이 한가할 때 미리) 받아요 → 첫 화면이 빨라짐 -->
 
   <style>
     /* 반응형 및 기본 폰트 크기 자동 조정을 위한 clamp 설정 */
@@ -528,6 +527,23 @@
     let homeSuggestionDraft = ''; // [추가] 홈 건의사항 입력 임시 저장 (화면 갱신 시 입력 내용 유지)
     /* [개선] 달력은 한 번만 만들고 재사용 (데이터가 바뀌면 일정만 교체, 보던 달 유지) */
     let calInst = null, calEl = null, calAdminKey = null, calViewDate = null;
+    /* [개선] 캘린더 부품은 필요할 때 한 번만 받기 */
+    const FC_URL = 'https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js';
+    let fcLoading = null;
+    function loadFullCalendar() {
+      if (typeof FullCalendar !== 'undefined') return Promise.resolve();
+      if (fcLoading) return fcLoading;
+      fcLoading = new Promise((resolve) => {
+        const sc = document.createElement('script');
+        sc.src = FC_URL; sc.async = true;
+        sc.onload = () => resolve();
+        sc.onerror = () => { fcLoading = null; sc.remove(); resolve(); };   /* 실패하면 다음에 다시 시도 */
+        document.head.appendChild(sc);
+      });
+      return fcLoading;
+    }
+    /* 앱이 다 뜬 뒤 한가할 때 미리 받아 두기 → 일정 탭을 눌렀을 때 기다리지 않음 */
+    window.addEventListener('load', () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => loadFullCalendar()), 4000));
     function destroyCalendar() {
       if (!calInst) return;
       try { calViewDate = calInst.getDate(); calInst.destroy(); } catch (e) {}
@@ -3113,9 +3129,11 @@
       `;
       renderCalTitle();
       const calendarEl = document.getElementById('calendar');
-      setTimeout(() => {
+      if (typeof FullCalendar === 'undefined') calendarEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-5">달력을 불러오는 중이에요...</p>';
+      loadFullCalendar().then(() => setTimeout(() => {
         if (!calendarEl || !document.body.contains(calendarEl) || calInst) return;   /* 그 사이 다른 탭으로 이동했으면 생략 */
         if (typeof FullCalendar === 'undefined') { calendarEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-5">달력을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+        calendarEl.innerHTML = '';
         calInst = new FullCalendar.Calendar(calendarEl, {
           initialView: 'dayGridMonth',
           initialDate: calViewDate || undefined,   /* 데이터 갱신으로 다시 만들 때도 보던 달 유지 */
@@ -3170,7 +3188,7 @@
         calEl = calendarEl;
         renderCalTitle();
         scheduleCalendarFit(calendarEl);
-      }, 50);
+      }, 50));
     }
 
     function buildCalendarEvents() {
@@ -4274,266 +4292,9 @@
     window.closeAddMemberModal = () => document.getElementById('addMemberModal').classList.add('hidden');
 
 
-    /* ==================== [추가] 회원 명단 엑셀로 받기 · 올리기 ==================== */
-    const XL_COLS = ['이름', '역할', '배번', '가입일', '비밀번호'];
-    const XL_ROLE_IN = { '운영진': 'admin', 'admin': 'admin', '일반회원': 'member', '회원': 'member', '일반': 'member', 'member': 'member', '쉼회원': 'rest', '휴식': 'rest', '쉼': 'rest', 'rest': 'rest', '코치': 'coach', 'coach': 'coach' };
-    let xlPending = null;
-    const xlLib = () => import(`./vega-xlsx.js?v=${window.VEGA_V}`);
-    function xlDate(v) {
-      if (v && typeof v === 'object' && 'n' in v) {   /* 엑셀 날짜 숫자 → 2026-08-09 */
-        const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v.n) * 86400000);
-        return isNaN(d) ? '' : d.toISOString().slice(0, 10);
-      }
-      const t = String(v || '').trim();
-      if (!t) return '';
-      const m = /^(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/.exec(t);
-      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;   /* null = 알아볼 수 없는 날짜 */
-    }
-    const xlText = (v) => (v && typeof v === 'object' && 'n' in v) ? String(v.n) : String(v == null ? '' : v).trim();
+    /* [개선] 회원 명단 엑셀 · 회원 추가/수정/삭제 · 일정 추가/수정/삭제 · 건의사항 삭제 코드는
+       운영진만 받는 vega-admin.js 로 옮겼어요 (일반 회원 휴대폰이 가벼워짐). */
 
-    window.memberExcelDownload = async () => {
-      if (!currentUser || currentUser.role !== 'admin') return;
-      try {
-        const { writeXlsx } = await xlLib();
-        const rows = [XL_COLS, ...sortMembers(sampleData.members).map(m => [m.name, roleLabels[m.role] || '일반회원', m.number != null ? String(m.number) : '', m.joinDate || '', m.password || '0000'])];
-        const blob = writeXlsx(rows, { sheet: '회원명단', widths: [14, 10, 8, 14, 10] });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `VEGA_회원명단_${getTodayString().replace(/-/g, '')}.xlsx`;
-        document.body.appendChild(a); a.click();
-        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-        showToast(`회원 ${rows.length - 1}명을 엑셀로 받았어요`);
-      } catch (e) { console.error(e); alert('엑셀 파일을 만들지 못했어요. 다시 시도해 주세요.'); }
-    };
-
-    window.memberExcelUpload = async (input) => {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (!file || !currentUser || currentUser.role !== 'admin') return;
-      let rows;
-      try {
-        const lib = await xlLib();
-        rows = /\.csv$/i.test(file.name) ? await lib.readCsv(file) : await lib.readXlsx(file);
-      } catch (e) {
-        console.error(e);
-        return alert(e && e.message === 'NO_DECOMPRESS' ? '이 브라우저에서는 엑셀 파일을 읽을 수 없어요. 크롬이나 최신 사파리에서 해 주세요.' : '파일을 읽지 못했어요. "엑셀로 받기"로 받은 파일 형식(xlsx)인지 확인해 주세요.');
-      }
-      /* 제목줄 찾기: '이름' 칸이 있는 줄 */
-      const hi = rows.findIndex(r => r.some(c => xlText(c) === '이름'));
-      if (hi < 0) return alert('첫 줄에 "이름" 제목이 있어야 해요. "엑셀로 받기"로 받은 양식을 써 주세요.');
-      const head = rows[hi].map(xlText);
-      const col = (name) => head.indexOf(name);
-      const ci = { name: col('이름'), role: col('역할'), number: col('배번'), join: col('가입일'), pass: col('비밀번호') };
-      const adds = [], changes = [], same = [], errors = [], seen = new Set();
-      rows.slice(hi + 1).forEach((r, k) => {
-        const line = hi + k + 2;
-        const name = xlText(r[ci.name]);
-        if (!name) { if (r.some(c => xlText(c))) errors.push(`${line}줄: 이름이 비어 있어요`); return; }
-        if (/[\/.#$\[\]]/.test(name)) { errors.push(`${line}줄 ${name}: 이름에 / . # $ [ ] 는 쓸 수 없어요`); return; }
-        if (seen.has(name)) { errors.push(`${line}줄 ${name}: 같은 이름이 두 번 있어요`); return; }
-        seen.add(name);
-        const ex = sampleData.members.find(m => m.name === name);
-        const roleTxt = ci.role >= 0 ? xlText(r[ci.role]) : '';
-        const role = roleTxt ? XL_ROLE_IN[roleTxt] : (ex ? ex.role : 'member');
-        if (!role) { errors.push(`${line}줄 ${name}: 역할 "${roleTxt}"을 모르겠어요 (운영진 · 일반회원 · 쉼회원 · 코치)`); return; }
-        const number = ci.number >= 0 ? xlText(r[ci.number]) : (ex && ex.number != null ? String(ex.number) : '');
-        const join = ci.join >= 0 ? xlDate(r[ci.join]) : (ex ? ex.joinDate || '' : '');
-        if (join === null) { errors.push(`${line}줄 ${name}: 가입일 "${xlText(r[ci.join])}"을 알아볼 수 없어요 (예: 2026-08-09)`); return; }
-        let pass = ci.pass >= 0 ? xlText(r[ci.pass]) : '';
-        if (/^\d{1,3}$/.test(pass)) pass = pass.padStart(4, '0');   /* 엑셀이 0000 → 0 으로 바꾼 경우 */
-        if (pass && !/^\d{4}$/.test(pass)) { errors.push(`${line}줄 ${name}: 비밀번호는 숫자 4자리여야 해요`); return; }
-        const data = { name, role, number, joinDate: join };
-        if (!ex) { data.password = pass || '0000'; adds.push(data); return; }
-        if (pass && pass !== (ex.password || '0000')) data.password = pass;
-        const diff = [];
-        if (role !== ex.role) diff.push(`역할 ${roleLabels[ex.role] || ex.role} → ${roleLabels[role]}`);
-        if (number !== (ex.number != null ? String(ex.number) : '')) diff.push(`배번 ${ex.number || '-'} → ${number || '-'}`);
-        if (join !== (ex.joinDate || '')) diff.push(`가입일 ${ex.joinDate || '-'} → ${join || '-'}`);
-        if (data.password) diff.push('비밀번호 변경');
-        if (diff.length) changes.push({ id: ex.id, data, diff }); else same.push(name);
-      });
-      xlPending = { adds, changes };
-      xlShowPreview(adds, changes, same, errors, file.name);
-    };
-
-    function xlShowPreview(adds, changes, same, errors, fname) {
-      let m = document.getElementById('xlPreview');
-      if (!m) { m = document.createElement('div'); m.id = 'xlPreview'; m.className = 'fixed inset-0 bg-black/60 z-[90] flex items-center justify-center p-3'; document.body.appendChild(m); }
-      const li = (t) => `<li>${escH(t)}</li>`;
-      const total = adds.length + changes.length;
-      m.innerHTML = `<div class="v2-card w-full max-w-md max-h-[86vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="xlT" style="padding:20px">
-        <h3 id="xlT" class="v2-h" style="font-size:20px">엑셀 올리기 확인</h3>
-        <p class="text-xs v2-mut mt-1 mb-3">${escH(fname)}</p>
-        <div class="v2-duo" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-          <div><p>새로 추가</p><span class="v2-num" style="color:#D91920">${adds.length}<small>명</small></span></div>
-          <div><p>바뀜</p><span class="v2-num">${changes.length}<small>명</small></span></div>
-          <div><p>그대로</p><span class="v2-num v2-mut">${same.length}<small>명</small></span></div>
-        </div>
-        ${adds.length ? `<p class="v2-llab" style="margin:14px 0 6px">새로 추가</p><ul class="v2-xllist">${adds.map(a => li(`${a.name} · ${roleLabels[a.role]}${a.number ? ' · ' + a.number + '번' : ''}${a.joinDate ? ' · ' + a.joinDate : ''} · 비밀번호 ${a.password}`)).join('')}</ul>` : ''}
-        ${changes.length ? `<p class="v2-llab" style="margin:14px 0 6px">바뀌는 회원</p><ul class="v2-xllist">${changes.map(c => li(`${c.data.name}: ${c.diff.join(', ')}`)).join('')}</ul>` : ''}
-        ${errors.length ? `<p class="v2-llab" style="margin:14px 0 6px;color:var(--vg-red-text)">반영하지 않는 줄 ${errors.length}개</p><ul class="v2-xllist is-err">${errors.map(li).join('')}</ul>` : ''}
-        <p class="text-xs v2-mut mt-3 mb-0">파일에 없는 회원은 지우지 않고 그대로 둬요. 이름은 바꿀 수 없어요 (다른 이름은 새 회원으로 추가돼요).</p>
-        <div class="grid grid-cols-2 gap-2 mt-4">
-          <button type="button" onclick="window.xlClose()" class="v2-btn">취소</button>
-          <button type="button" id="xlApplyBtn" onclick="window.xlApply()" class="v2-btn is-red" ${total ? '' : 'disabled style="opacity:.5"'}>${total ? `${total}명 반영하기` : '바뀐 내용 없음'}</button>
-        </div>
-      </div>`;
-      m.classList.remove('hidden');
-    }
-    window.xlClose = () => { const m = document.getElementById('xlPreview'); if (m) m.remove(); xlPending = null; };
-    window.xlApply = async () => {
-      if (!xlPending) return;
-      const btn = document.getElementById('xlApplyBtn'); if (btn) { btn.disabled = true; btn.textContent = '반영하는 중…'; }
-      const { adds, changes } = xlPending;
-      let ok = 0, fail = 0;
-      for (const a of adds) { try { await setDoc(doc(db, "members", a.name), a); ok++; } catch (e) { console.error(e); fail++; } }
-      for (const c of changes) { try { await setDoc(doc(db, "members", c.id), c.data, { merge: true }); ok++; } catch (e) { console.error(e); fail++; } }
-      if (ok) bumpMembers();
-      window.xlClose();
-      if (fail) alert(`${ok}명 반영했고, ${fail}명은 저장에 실패했어요. 인터넷 연결을 확인하고 다시 올려 주세요.`);
-      else showToast(`회원 ${ok}명을 반영했어요`);
-    };
-
-    window.handleCreateMember = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('addMemberName').value.trim();
-      const role = document.getElementById('addMemberRole').value;
-      const pass = document.getElementById('addMemberPassword').value.trim();
-
-      await setDoc(doc(db, "members", name), { name, role, password: pass, joinDate: document.getElementById('addMemberJoinDate').value || '', number: (document.getElementById('addMemberNumber').value || '').trim() }); bumpMembers();
-      alert('새 회원이 등록되었습니다.');
-      window.closeAddMemberModal();
-    };
-
-    window.openEditMemberModal = (id, name, role) => {
-      document.getElementById('editMemberDocId').value = id;
-      document.getElementById('editMemberName').value = name;
-      document.getElementById('editMemberRole').value = role;
-      const _jm = sampleData.members.find(m => String(m.id) === String(id));
-      document.getElementById('editMemberJoinDate').value = (_jm && _jm.joinDate) || '';
-      document.getElementById('editMemberNumber').value = (_jm && _jm.number != null) ? _jm.number : '';
-      document.getElementById('editMemberModal').classList.remove('hidden');
-    };
-    window.closeEditMemberModal = () => document.getElementById('editMemberModal').classList.add('hidden');
-
-    window.handleSaveEditMember = async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('editMemberDocId').value;
-      const name = document.getElementById('editMemberName').value.trim();
-      const role = document.getElementById('editMemberRole').value;
-
-      await setDoc(doc(db, "members", id), { name, role, joinDate: document.getElementById('editMemberJoinDate').value || '', number: (document.getElementById('editMemberNumber').value || '').trim() }, { merge: true }); bumpMembers();
-      alert('회원 정보가 수정되었습니다.');
-      window.closeEditMemberModal();
-    };
-
-    /* [수정] 회원 비밀번호 초기화 (운영진 전용) - 초기 비밀번호 0000으로 되돌림.
-       초기화된 회원은 다음 로그인 시 비밀번호 변경 창이 강제로 표시됩니다. */
-    window.handleResetPassword = async (name) => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('비밀번호 초기화는 운영진만 가능합니다.');
-      if (!confirm(`'${name}' 회원의 비밀번호를 초기값(0000)으로 초기화하시겠습니까?`)) return;
-
-      const member = sampleData.members.find(m => m.name === name);
-      const docId = member ? member.id : name;
-
-      try {
-        await setDoc(doc(db, "members", String(docId)), { password: "0000" }, { merge: true });
-        bumpMembers();
-        alert(`'${name}' 회원의 비밀번호가 0000으로 초기화되었습니다.\n다음 로그인 시 새 비밀번호로 변경해야 합니다.`);
-      } catch (err) {
-        console.error(err);
-        alert('비밀번호 초기화 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
-      }
-    };
-
-    window.handleDeleteMember = async (id) => {
-      if(confirm('이 회원을 삭제하시겠습니까?')) {
-        await deleteDoc(doc(db, "members", id));
-        bumpMembers();
-        alert('삭제되었습니다.');
-      }
-    };
-
-    /* 1. 일정 추가 및 수정 모달 열기 구현 */
-    window.openAddEventModal = () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('일정 등록은 운영진만 가능합니다.');
-      document.getElementById('editEventId').value = '';
-      document.getElementById('eventModalTitle').innerText = '📅 새 일정 추가';
-      document.getElementById('newEventTitle').value = '';
-      document.getElementById('newEventDate').value = getTodayString();
-      document.getElementById('newEventTime').value = '19:30';
-      document.getElementById('newEventLocation').value = '순천 조례초';
-      document.getElementById('newEventDesc').value = '';
-      document.getElementById('newEventCategory').value = 'regular';
-      document.getElementById('eventSubmitBtn').innerText = '일정 등록';
-      document.getElementById('addEventModal').classList.remove('hidden');
-    };
-
-    window.openEditEventModal = (eventId) => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('일정 수정은 운영진만 가능합니다.');
-      const evt = sampleData.events.find(e => String(e.id) === String(eventId));
-      if(!evt) return;
-
-      document.getElementById('editEventId').value = evt.id;
-      document.getElementById('eventModalTitle').innerText = '✏️ 일정 수정';
-      document.getElementById('newEventTitle').value = evt.title || '';
-      document.getElementById('newEventDate').value = evt.date || getTodayString();
-      document.getElementById('newEventTime').value = evt.time || '19:30';
-      document.getElementById('newEventLocation').value = evt.location || '';
-      document.getElementById('newEventDesc').value = evt.description || '';
-      document.getElementById('newEventCategory').value = evt.type || 'regular';
-      document.getElementById('eventSubmitBtn').innerText = '수정 완료';
-      document.getElementById('addEventModal').classList.remove('hidden');
-    };
-
-    window.closeAddEventModal = () => document.getElementById('addEventModal').classList.add('hidden');
-
-    window.handleCreateEvent = async (e) => {
-      e.preventDefault();
-      if (!currentUser || currentUser.role !== 'admin') return alert('일정 저장은 운영진만 가능합니다.');
-
-      const editId = document.getElementById('editEventId').value;
-      const title = document.getElementById('newEventTitle').value.trim();
-      const date = document.getElementById('newEventDate').value;
-      const time = document.getElementById('newEventTime').value;
-      const location = document.getElementById('newEventLocation').value.trim();
-      const desc = document.getElementById('newEventDesc').value.trim();
-      const type = document.getElementById('newEventCategory').value;
-
-      const eventData = {
-        title: title,
-        date: date,
-        time: time,
-        location: location,
-        description: desc,
-        type: type
-      };
-
-      if (editId) {
-        await setDoc(doc(db, "events", String(editId)), eventData, { merge: true });
-        alert('일정이 성공적으로 수정되었습니다.');
-      } else {
-        await addDoc(collection(db, "events"), eventData);
-        alert('새 일정이 추가되었습니다.');
-      }
-
-      window.closeAddEventModal();
-    };
-
-    window.handleDeleteEvent = async (id) => {
-      if(confirm('이 일정을 삭제하시겠습니까?')) {
-        await deleteDoc(doc(db, "events", String(id)));
-        alert('삭제되었습니다.');
-      }
-    };
-
-    window.deleteSuggestion = async (id) => {
-      if(confirm('건의사항을 삭제하시겠습니까?')) {
-        await deleteDoc(doc(db, "suggestions", String(id)));
-        alert('삭제되었습니다.');
-      }
-    };
-  
     /* ===== VEGA 확장 모듈 연결 ===== */
     window.__vega = {
       db, sampleData, showToast, sortMembers, isEventPast, getTodayString,
@@ -4542,6 +4303,7 @@
       refresh: refreshCurrentTab,
       esc: escH, badges: getMemberBadges, rank: getAttendanceRanking, past: getPastRegularEventsAsc,
       eligible: isEligibleEvent, reactions: () => reactionsByDate,
+      bumpMembers, roleLabels,
       pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
