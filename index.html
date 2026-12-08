@@ -6,7 +6,7 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '41';
+  <script>window.VEGA_V = '42';
     /* 화면 버튼(onclick)에 이름·글 같은 값을 넣을 때 꼭 이걸로 감싸요. 따옴표 등이 들어 있어도 코드로 실행되지 않게 막아 줘요. */
     window.vxJ = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
@@ -80,7 +80,7 @@
     window.vxSaveError = function (err, what) {
       try { console.error(err); } catch (e) {}
       var code = String((err && err.code) || '').replace(/^(firestore|storage)\//, '');
-      var why = code === 'permission-denied' || code === 'unauthorized' ? 'Firebase 보안 규칙이 저장을 막고 있어요. 운영진에게 알려 주세요.'
+      var why = code === 'permission-denied' || code === 'unauthorized' ? 'Firebase 보안 규칙이 저장을 막고 있어요. 임원진에게 알려 주세요.'
         : code === 'resource-exhausted' || code === 'quota-exceeded' ? 'Firebase 무료 사용량을 오늘 다 썼어요. 내일 오후 5시 이후 다시 시도해 주세요.'
         : (code === 'unavailable' || code === 'deadline-exceeded' || code === 'retry-limit-exceeded' || navigator.onLine === false) ? '인터넷 연결을 확인하고 다시 눌러 주세요.'
         : '잠시 후 다시 눌러 주세요.';
@@ -277,7 +277,7 @@
       <form onsubmit="handleLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-gray-700 mb-1">이름</label>
-          <input type="text" id="loginName" required placeholder="예: 홍길동 (운영진 접속: 회장)" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none text-xs sm:text-sm" />
+          <input type="text" id="loginName" required placeholder="예: 홍길동 (임원진 접속: 회장)" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none text-xs sm:text-sm" />
         </div>
         <div>
           <label for="loginPass" class="block text-xs font-bold text-gray-700 mb-1">비밀번호 (초기: 0000)</label>
@@ -316,7 +316,7 @@
     </div>
   </div>
 
-  <!-- 일정 상세 모달 (운영진 전용 수정/삭제 버튼 추가) -->
+  <!-- 일정 상세 모달 (임원진 전용 수정/삭제 버튼 추가) -->
   <div id="eventDetailModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
       <div class="flex justify-between items-center mb-3 pb-2 border-b">
@@ -333,7 +333,7 @@
         </div>
       </div>
 
-      <!-- [추가] 운영진 전용 일정 수정/삭제 영역 -->
+      <!-- [추가] 임원진 전용 일정 수정/삭제 영역 -->
       <div id="eventDetailAdminActions" class="hidden">
         <div class="flex gap-2 mb-2">
           <button onclick="window.editCurrentEvent()" class="w-1/2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-2.5 rounded-xl text-xs transition">✏️ 일정 수정</button>
@@ -362,14 +362,14 @@
             <option value="자유게시판">자유게시판</option>
             <option value="영상게시판">영상게시판</option>
             <option value="🔒 익명 건의사항">🔒 익명 건의사항</option>
-            <option value="공지사항">📢 공지사항 (운영진 전용)</option>
+            <option value="공지사항">📢 공지사항 (임원진 전용)</option>
           </select>
         </div>
 
         <!-- [추가] 익명 건의사항 안내 문구 -->
         <div id="suggestionNotice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-[11px] leading-relaxed p-2.5 rounded-xl">
           🔒 <strong>익명 건의사항</strong>은 작성자 이름이 어디에도 표시되지 않습니다.<br/>
-          열람은 <strong>운영진</strong>과 <strong>작성자 본인</strong>만 가능합니다.
+          열람은 <strong>임원진</strong>과 <strong>작성자 본인</strong>만 가능합니다.
         </div>
 
         <!-- 일반 게시글 폼 필드 -->
@@ -460,7 +460,7 @@
     <img id="lightboxImage" src="" class="max-w-full max-h-full object-contain rounded-lg" />
   </div>
 
-  <!-- [운영진 전용] 새 회원 명단 추가 모달 -->
+  <!-- [임원진 전용] 새 회원 명단 추가 모달 -->
   <div id="addMemberModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
       <h3 class="text-base sm:text-lg font-black text-indigo-950 mb-4">👤 새 회원 명단 추가</h3>
@@ -470,11 +470,13 @@
           <input type="text" id="addMemberName" required placeholder="예: 홍길동" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">권한 및 직책</label>
+          <label class="block text-xs font-bold text-gray-700 mb-1">회원 구분 <span class="font-normal text-gray-400">(투표·출석 집계는 임원진·정회원만)</span></label>
           <select id="addMemberRole" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs bg-white">
-            <option value="admin">운영진</option>
-            <option value="member">일반회원</option>
+            <option value="admin">임원진</option>
+            <option value="member" selected>정회원</option>
+            <option value="associate">준회원</option>
             <option value="rest">쉼회원</option>
+            <option value="honorary">명예회원</option>
             <option value="coach">코치</option>
           </select>
         </div>
@@ -502,7 +504,7 @@
     </div>
   </div>
 
-  <!-- [운영진 전용] 회원 정보 수정 모달 -->
+  <!-- [임원진 전용] 회원 정보 수정 모달 -->
   <div id="editMemberModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
       <h3 class="text-base sm:text-lg font-black text-indigo-950 mb-4">회원 정보 수정</h3>
@@ -513,11 +515,13 @@
           <input type="text" id="editMemberName" required class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">직책</label>
+          <label class="block text-xs font-bold text-gray-700 mb-1">회원 구분 <span class="font-normal text-gray-400">(투표·출석 집계는 임원진·정회원만)</span></label>
           <select id="editMemberRole" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs bg-white">
-            <option value="admin">운영진</option>
-            <option value="member">일반회원</option>
+            <option value="admin">임원진</option>
+            <option value="member" selected>정회원</option>
+            <option value="associate">준회원</option>
             <option value="rest">쉼회원</option>
+            <option value="honorary">명예회원</option>
             <option value="coach">코치</option>
           </select>
         </div>
@@ -538,7 +542,7 @@
     </div>
   </div>
 
-  <!-- [운영진 전용] 새 일정 추가 / 수정 모달 -->
+  <!-- [임원진 전용] 새 일정 추가 / 수정 모달 -->
   <div id="addEventModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl relative max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-4 pb-2 border-b">
@@ -665,8 +669,12 @@
     let reactionsByDate = {};        // { 'YYYY-MM-DD': { 회원이름: 이모지 } }
     let reactionsReady = false, votesReady = false;   // 데이터 수신 전에는 만족도 팝업을 띄우지 않음
 
-    const roleOrder = { 'admin': 1, 'member': 2, 'rest': 3, 'coach': 4 };
-    const roleLabels = { 'admin': '운영진', 'member': '일반회원', 'rest': '쉼회원', 'coach': '코치' };
+    /* 회원 구분: 임원진 · 정회원 · 준회원 · 쉼회원 · 명예회원 · 코치 (저장되는 값은 영어 이름) */
+    const roleOrder = { 'admin': 1, 'member': 2, 'associate': 3, 'rest': 4, 'honorary': 5, 'coach': 6 };
+    const roleLabels = { 'admin': '임원진', 'member': '정회원', 'associate': '준회원', 'rest': '쉼회원', 'honorary': '명예회원', 'coach': '코치' };
+    /* 정기운동 투표 명단 · 출석률 집계 대상: 임원진 + 정회원만 (나머지는 투표 명단에 안 보이고 집계도 안 해요) */
+    const isVoterRole = (r) => r === 'admin' || r === 'member';
+    const isVoter = (m) => !!m && isVoterRole(m.role);
 
     function sortMembers(members) {
       return [...members].sort((a, b) => {
@@ -803,7 +811,7 @@
       return getKoreanHolidayName(dateObj) !== null;
     }
 
-    /* 출석률 계산 시 운영진과 일반 회원 대상으로만 정확히 계산 */
+    /* 출석률 계산 시 임원진과 일반 회원 대상으로만 정확히 계산 */
     /* [추가] 가입일 기준 집계: 가입일이 있으면 그 날 이후 정기운동만, 비어 있으면 동호회 시작부터 */
     /* [추가] 순위 집계 기준: 가입일 이후 정기운동이 이 횟수 이상 열린 회원만 순위에 올라요 (신규회원 보호) */
     const MIN_RANK_EVENTS = 5;
@@ -815,7 +823,7 @@
 
     function calculateAttendanceStats() {
       const pastRegularEvents = sampleData.events.filter(e => e.type === 'regular' && isEventPast(e));
-      const targetMembers = sampleData.members.filter(m => m.role === 'admin' || m.role === 'member');
+      const targetMembers = sampleData.members.filter(isVoter);
       if (pastRegularEvents.length === 0) {
         sampleData.stats = { myAttendance: "0%", myCount: "0/0회", teamAttendance: "0%", monthlyAttend: 0 };
         return;
@@ -823,7 +831,7 @@
       const voted = (evt, name) => ((sampleData.regularVotesByDate[evt.date] || {})[name]) === "참가";
 
       let myAttend = 0, myTotal = 0;
-      if (currentUser) {
+      if (currentUser && isVoter(currentUser)) {   /* 준회원 · 쉼회원 · 명예회원 · 코치는 출석률을 세지 않아요 */
         pastRegularEvents.forEach(evt => {
           if (!isEligibleEvent(currentUser.name, evt)) return;
           myTotal++;
@@ -845,14 +853,14 @@
 
     /* [추가] 출석률 순위 산출
        - 모수: 오늘 이전에 끝난 '정기운동(regular)' 일정만 집계
-       - 대상: 운영진(admin) + 일반회원(member) (쉼회원/코치 제외)
+       - 대상: 임원진(admin) + 일반회원(member) (쉼회원/코치 제외)
        - 정렬: 출석률 내림차순 → 참석 횟수 내림차순 → 이름 가나다순
        - 동률은 같은 순위를 부여 */
     function getAttendanceRanking() {
       const pastRegularEvents = sampleData.events.filter(e => e.type === 'regular' && isEventPast(e));
       const totalPastEvents = pastRegularEvents.length;
       const need = Math.min(MIN_RANK_EVENTS, totalPastEvents);   // 동호회 전체 운동이 기준 횟수보다 적으면 그만큼만 요구
-      const targetMembers = sampleData.members.filter(m => m.role === 'admin' || m.role === 'member');
+      const targetMembers = sampleData.members.filter(isVoter);
 
       const rows = targetMembers.map(m => {
         let attendCount = 0, absentCount = 0, total = 0;
@@ -891,7 +899,7 @@
     }
 
     /* [추가] 익명 건의사항 열람 권한 판별
-       - 운영진: 전체 열람 가능 (단, 작성자 정보는 화면에 절대 표시하지 않음)
+       - 임원진: 전체 열람 가능 (단, 작성자 정보는 화면에 절대 표시하지 않음)
        - 일반 사용자: 본인이 작성한 건의사항만 열람 가능
        - 비로그인: 열람 불가 */
     function canViewSuggestion(s) {
@@ -905,7 +913,7 @@
     }
 
     /* ==================== [추가] 출석 독려 기능 모음 ==================== */
-    /* ==================== [추가] 금일 운동 종료 (운영진 전용) ====================
+    /* ==================== [추가] 금일 운동 종료 (임원진 전용) ====================
        - 오늘 날짜의 정기운동에 finished:true 를 기록하면, 자정이 지나기 전에도
          '지난 운동'으로 취급되어 출석률·순위·연속 출석·칭호·MVP에 즉시 반영됩니다. */
     function isEventPast(e) {
@@ -917,7 +925,7 @@
     }
 
     window.endTodayWorkout = async (eventId) => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('금일 운동 종료는 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('금일 운동 종료는 임원진만 가능합니다.');
       const evt = sampleData.events.find(e => String(e.id) === String(eventId));
       if (!evt) return alert('일정을 찾을 수 없습니다.');
       if (evt.date !== getTodayString()) return alert('오늘 날짜의 정기운동만 종료할 수 있습니다.');
@@ -946,7 +954,7 @@
     };
 
     window.reopenTodayWorkout = async (eventId) => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('종료 취소는 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('종료 취소는 임원진만 가능합니다.');
       const evt = sampleData.events.find(e => String(e.id) === String(eventId));
       if (!evt) return alert('일정을 찾을 수 없습니다.');
       if (evt.date !== getTodayString()) return alert('오늘 날짜의 정기운동만 종료를 취소할 수 있습니다.');
@@ -965,18 +973,18 @@
       }
     };
 
-    /* 홈 정기운동 카드: 운영진에게만 보이는 종료 버튼 (오늘 운동일 때만) */
+    /* 홈 정기운동 카드: 임원진에게만 보이는 종료 버튼 (오늘 운동일 때만) */
     function renderHomeEndButtonHTML(evt) {
       if (!currentUser || currentUser.role !== 'admin') return '';
       if (!evt || !evt.id || evt.date !== getTodayString() || evt.finished) return '';
       return `
         <button onclick="window.endTodayWorkout('${vxJ(evt.id)}')" class="w-full mb-3 py-2.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
-          🏁 금일 운동 종료 (운영진 전용)
+          🏁 금일 운동 종료 (임원진 전용)
         </button>
       `;
     }
 
-    /* 운영진 탭: 오늘의 정기운동 관리 카드 */
+    /* 임원진 탭: 오늘의 정기운동 관리 카드 */
     function renderTodayWorkoutAdminCardHTML() {
       const today = getTodayString();
       const todays = sampleData.events.filter(e => e.type === 'regular' && e.date === today);
@@ -985,8 +993,9 @@
         ? '<p class="text-xs text-gray-500 py-3 text-center">오늘 예정된 정기운동이 없습니다.</p>'
         : todays.map(evt => {
             const votes = sampleData.regularVotesByDate[evt.date] || {};
-            const attend = Object.values(votes).filter(v => v === '참가').length;
-            const absent = Object.values(votes).filter(v => v === '불참').length;
+            const vv = sampleData.members.filter(isVoter).map(m => votes[m.name]);   /* 임원진 · 정회원만 */
+            const attend = vv.filter(v => v === '참가').length;
+            const absent = vv.filter(v => v === '불참').length;
             const finished = evt.finished === true;
             return `
               <div class="p-3 rounded-xl border ${finished ? 'bg-emerald-50 border-emerald-200' : 'bg-gray-50 border-gray-200'}">
@@ -1186,8 +1195,11 @@
 
       const info = getMyRankInfo();
       if (info.excluded) {
-        const isCoach = currentUser.role === 'coach';
-        return wrap(`${head(isCoach ? '코치 모드' : '휴식 모드')}<p class="text-sm v2-mut leading-relaxed">${isCoach ? '코치님은 순위 집계 대상이 아니에요.' : '지금은 쉬는 중이에요. 돌아오시면 다시 집계돼요.'}</p>`);
+        const r = currentUser.role;
+        const t = r === 'coach' ? ['코치 모드', '코치님은 순위 집계 대상이 아니에요.']
+          : r === 'rest' ? ['휴식 모드', '지금은 쉬는 중이에요. 돌아오시면 다시 집계돼요.']
+          : [`${roleLabels[r] || '회원'}`, '출석 순위와 출석률은 임원진 · 정회원만 집계해요.'];
+        return wrap(`${head(escH(t[0]))}<p class="text-sm v2-mut leading-relaxed">${t[1]}</p>`);
       }
       if (info.empty) {
         return wrap(`${head('출석 순위')}<p class="text-sm v2-mut leading-relaxed">아직 집계할 지난 정기운동이 없어요.</p>`);
@@ -1226,7 +1238,7 @@
     /* 홈: 다음 정기운동 '미정' 알림 배너 */
     function renderPendingBannerHTML(nextEvt) {
       if (!currentUser || !nextEvt) return '';
-      if (currentUser.role !== 'admin' && currentUser.role !== 'member') return '';
+      if (!isVoter(currentUser)) return '';
       const votes = sampleData.regularVotesByDate[nextEvt.date] || {};
       const mine = votes[currentUser.name] || '미정';
       if (mine !== '미정') return '';
@@ -1352,7 +1364,7 @@
       const monthEvents = getPastRegularEventsAsc().filter(e => e.date.startsWith(monthPrefix));
       if (monthEvents.length === 0) return '';
 
-      const targets = sampleData.members.filter(m => m.role === 'admin' || m.role === 'member');
+      const targets = sampleData.members.filter(isVoter);
       if (targets.length === 0) return '';
 
       const scored = targets.map(m => ({
@@ -1403,7 +1415,7 @@
       let isMvp = false;
       const mvpEvents = pastAll.filter(e => e.date.startsWith(monthPrefix));
       if (mvpEvents.length > 0) {
-        const scores = sampleData.members.filter(m => m.role === 'admin' || m.role === 'member')
+        const scores = sampleData.members.filter(isVoter)
           .map(m => ({ n: m.name, c: mvpEvents.filter(e => attendedOn(m.name, e)).length }));
         const max = Math.max(0, ...scores.map(s => s.c));
         isMvp = max > 0 && scores.some(s => s.n === name && s.c === max);
@@ -1463,7 +1475,7 @@
         { cat: '💬 소통 · 기록', icon: '📚', name: '성실한 기록가', desc: '배구 일지 10개 작성', earned: myJournals >= 10 },
 
         /* ── 특별 ── */
-        { cat: '🌈 특별', icon: '🛡️', name: '운영진', desc: 'VEGA를 이끄는 운영진', earned: role === 'admin' },
+        { cat: '🌈 특별', icon: '🛡️', name: '임원진', desc: 'VEGA를 이끄는 임원진', earned: role === 'admin' },
         { cat: '🌈 특별', icon: '🧢', name: '코치', desc: 'VEGA를 지도하는 코치', earned: role === 'coach' }
       ];
     }
@@ -1472,7 +1484,7 @@
     let badgesShowAll = false;
     window.toggleBadgesAll = () => { badgesShowAll = !badgesShowAll; renderPending = false; refreshCurrentTab(); };
     function renderBadgesCardHTML(name) {
-      const allBadges = getMemberBadges(name).filter(b => b.earned || !((b.name === '운영진' || b.name === '코치')));   /* 해당 없는 역할 칭호는 숨김 */
+      const allBadges = getMemberBadges(name).filter(b => b.earned || !((b.name === '임원진' || b.name === '코치')));   /* 해당 없는 역할 칭호는 숨김 */
       const earnedCount = allBadges.filter(b => b.earned).length;
       const badges = badgesShowAll ? allBadges : allBadges.filter(b => b.earned);
       const cats = [];
@@ -1506,7 +1518,7 @@
         </section>
       `;
     }
-    /* [추가] 운영진 탭: 운동 후기(이모지 반응) 기록 - 날짜별 누적 보관, 홈 카드가 사라진 뒤에도 계속 확인 가능 */
+    /* [추가] 임원진 탭: 운동 후기(이모지 반응) 기록 - 날짜별 누적 보관, 홈 카드가 사라진 뒤에도 계속 확인 가능 */
     function renderAdminReactionLogHTML() {
       const dates = Object.keys(reactionsByDate)
         .filter(d => Object.keys(reactionsByDate[d] || {}).length > 0)
@@ -1801,7 +1813,7 @@
       } catch (e) { console.error(e); }
     }
 
-    /* 로그인한 사용자에 따라 달라지는 데이터(건의사항): 운영진=최근 1년 전체, 일반회원=내 것만 */
+    /* 로그인한 사용자에 따라 달라지는 데이터(건의사항): 임원진=최근 1년 전체, 일반회원=내 것만 */
     let unsubUser = [], lastUserKey = null;
     function syncUserListeners() {
       bindMyPosts();
@@ -1819,7 +1831,7 @@
     const MEM_KEY = 'vxMem2', MEM_TTL = 864e5;
     try { localStorage.removeItem('vxMem1'); } catch (e) {}
     const stripPw = (list) => list.map(m => { const { password, ...rest } = m; return rest; });
-    /* 비밀번호는 운영진 화면에서만 메모리에 잠깐 들고 있어요 (회원 문서 id → 비밀번호). 휴대폰에는 저장하지 않아요. */
+    /* 비밀번호는 임원진 화면에서만 메모리에 잠깐 들고 있어요 (회원 문서 id → 비밀번호). 휴대폰에는 저장하지 않아요. */
     let memberPw = {}, memberPwLoaded = false, memberPwLoading = null;
     const keepPw = (list) => { if (!currentUser || currentUser.role !== 'admin') { memberPw = {}; memberPwLoaded = false; return; } const pw = {}; list.forEach(m => { pw[m.id] = m.password || '0000'; }); memberPw = pw; memberPwLoaded = true; };
     async function loadMemberPw(force) {
@@ -1988,7 +2000,7 @@
       histLiveUnsubs.push(onSnapshot(qr, (s) => { part.reactions = histReacts(s); done(2); }, () => {}));
     };
 
-    /* ---------- 백업 · 정리 (운영진) ---------- */
+    /* ---------- 백업 · 정리 (임원진) ---------- */
     window.vxDownload = (name, text, mime) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain' }));
@@ -1999,7 +2011,7 @@
     const plainDoc = (o) => { const r = {}; Object.keys(o).forEach(k => { const v = o[k]; r[k] = (v && typeof v.toDate === 'function') ? v.toDate().toISOString() : v; }); return r; };
 
     window.vxBackup = async (season) => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('백업은 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('백업은 임원진만 가능합니다.');
       season = season === true;
       showToast('백업 파일을 만드는 중이에요...', 3500);
       try {
@@ -2021,7 +2033,7 @@
       } catch (e) { console.error(e); alert('백업 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'); return false; }
     };
 
-    /* ---------- 내년으로 넘기기 (운영진) ----------
+    /* ---------- 내년으로 넘기기 (임원진) ----------
        기준 날짜 이전의 기록을 모두 지우고 새 시즌을 시작.
        남기는 것: 회원 명단, 영상게시판(유튜브 링크), 공지사항(+ 그 댓글), 기준 날짜부터 잡혀 있는 일정·투표, 앱 설치·알림 등록 정보
        지우는 것: 일정·정기운동 투표·게스트·만족도·자유게시판 등 나머지 글과 댓글·사진, 건의사항, 엔트리, 회원 일지, 훈련 계획 */
@@ -2049,7 +2061,7 @@
     }
     const SEASON_LABEL = { events: '일정', regularVotes: '정기운동 투표·게스트', polls: '일정·자유 투표', reactions: '운동 만족도', posts: '게시글(공지·영상 제외)', comments: '댓글', suggestions: '익명 건의사항', lineups: '엔트리', journals: '회원 일지', trainingPlans: '훈련 계획' };
     window.vxNewSeason = async () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('임원진만 가능합니다.');
       const el = document.getElementById('vxSeasonCut');
       const cut = (el && el.value) || getTodayString();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(cut)) return alert('기준 날짜를 확인해 주세요.');
@@ -2091,7 +2103,7 @@
     };
 
     window.vxCleanup = async () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('정리는 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('정리는 임원진만 가능합니다.');
       if (Date.now() - Number(localStorage.getItem('vxBackupAt') || 0) > 7 * 86400000) return alert('먼저 "백업 다운로드"를 해 주세요. (최근 7일 안에 백업한 경우에만 정리할 수 있어요)');
       const cut = cutoffDate();
       if (!await vxConfirm(`${cut} 이전의 일정·투표(일정·자유 투표 포함)·후기·게시글(영상게시판 제외)·댓글·건의사항·엔트리·회원 일지를 완전히 삭제합니다.\n삭제 후에는 되돌릴 수 없어요. 진행할까요?`)) return;
@@ -2110,7 +2122,7 @@
 
     function remindCandidates(d) {
       const votes = sampleData.regularVotesByDate[d] || {};
-      return sampleData.members.filter(m => (m.role === 'admin' || m.role === 'member') && (!votes[m.name] || votes[m.name] === '미정')).map(m => m.name);
+      return sampleData.members.filter(m => isVoter(m) && (!votes[m.name] || votes[m.name] === '미정')).map(m => m.name);
     }
     let remindDate = null;
     window.vxRemindDate = (v) => { remindDate = v; renderAdminTab(document.getElementById('app')); };
@@ -2136,7 +2148,7 @@
         </div>`;
     }
     window.vxRemindCopy = async () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('임원진만 가능합니다.');
       if (!remindDate) return;
       const pending = remindCandidates(remindDate);
       if (!pending.length) return alert('모두 투표했어요 🎉');
@@ -2251,7 +2263,7 @@
           </button>
         `;
       }
-      /* [추가] 운영진 탭은 운영진으로 로그인했을 때만 아래 메뉴에 표시 */
+      /* [추가] 임원진 탭은 임원진으로 로그인했을 때만 아래 메뉴에 표시 */
       const navAdmin = document.getElementById('nav-admin');
       if (navAdmin) navAdmin.style.display = (currentUser && currentUser.role === 'admin') ? '' : 'none';
       updateAdminNavBadge();
@@ -2305,7 +2317,7 @@
       if (!name) return alert('이름을 입력해 주세요.');
 
       /* [보안] 등록된 회원만 로그인할 수 있어요. 예전에는 없는 이름이면 회원이 저절로 만들어졌고,
-         '운영진'·'회장' 이름은 비밀번호 0000인 관리자로 만들어졌어요. 이제 새 회원은 운영진이 관리자 화면에서 추가해요. */
+         '운영진'·'회장' 이름은 비밀번호 0000인 관리자로 만들어졌어요. 이제 새 회원은 임원진이 관리자 화면에서 추가해요. */
       let userDocSnap;
       try {
         userDocSnap = await getDoc(doc(db, "members", name));
@@ -2314,7 +2326,7 @@
         return alert('로그인하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
       }
       if (!userDocSnap.exists()) {
-        return alert('등록되지 않은 이름이에요. 이름을 다시 확인하시고, 처음 오신 분은 운영진에게 회원 등록을 부탁해 주세요.');
+        return alert('등록되지 않은 이름이에요. 이름을 다시 확인하시고, 처음 오신 분은 임원진에게 회원 등록을 부탁해 주세요.');
       }
 
       const data = userDocSnap.data();
@@ -2533,9 +2545,10 @@
       const curDateVotes = sampleData.regularVotesByDate[dateKey] || {};
 
       let attendCount = 0, absentCount = 0, pendingCount = 0;
-      const totalCapacity = sampleData.members.length > 0 ? sampleData.members.length : 20;
+      const homeVoters = sampleData.members.filter(isVoter);   /* 임원진 · 정회원만 셈 */
+      const totalCapacity = homeVoters.length > 0 ? homeVoters.length : 20;
 
-      sampleData.members.forEach(m => {
+      homeVoters.forEach(m => {
         const status = curDateVotes[m.name] || "미정";
         if (status === "참가") attendCount++;
         else if (status === "불참") absentCount++;
@@ -2552,7 +2565,7 @@
       const nextRegular = regularEvents[0] || null;
       /* [변경] 투표 안내 배너는 투표 카드와 중복이라 없애고, 대신 투표 카드를 노란 테두리로 강조 */
       const pendingBannerHTML = '';
-      const needVote = !!(currentUser && regularEvents.length > 0 && (currentUser.role === 'admin' || currentUser.role === 'member') && !curDateVotes[currentUser.name]);   /* 아직 한 번도 누르지 않은 경우만 */
+      const needVote = !!(currentUser && regularEvents.length > 0 && isVoter(currentUser) && !curDateVotes[currentUser.name]);   /* 아직 한 번도 누르지 않은 경우만 */
       const rankCardHTML = renderMyRankCardHTML(nextRegular);
       const reactionCardHTML = renderReactionCardHTML();
       const mvpCardHTML = renderMvpCardHTML();
@@ -2583,13 +2596,15 @@
           <div class="grid grid-cols-2">
             <div class="pr-3 border-r border-gray-200">
               <p class="text-xs text-gray-500">나의 출석률</p>
-              ${currentUser
+              ${currentUser && !isVoter(currentUser)
+                ? `<p class="text-sm font-bold text-gray-500 leading-snug mt-1">임원진 · 정회원만<br>집계해요</p>`
+                : currentUser
                 ? `<p class="vx-num vx-num-red text-[40px] leading-none mt-1">${String(stats.myAttendance).replace('%', '')}<span class="text-xl">%</span></p>
                    <p class="text-xs text-gray-500 mt-1">${stats.myCount}</p>`
                 : `<button onclick="window.openLoginModal()" class="text-sm font-bold text-gray-900 underline underline-offset-2 text-left leading-snug mt-1">로그인하면<br>내 출석률이 보여요</button>`}
             </div>
             <div class="pl-3">
-              <p class="text-xs text-gray-500">팀 평균 (정회원)</p>
+              <p class="text-xs text-gray-500">팀 평균 (임원진 · 정회원)</p>
               <p class="vx-num text-gray-900 text-[40px] leading-none mt-1">${String(stats.teamAttendance).replace('%', '')}<span class="text-xl">%</span></p>
             </div>
           </div>
@@ -2615,7 +2630,7 @@
 
             ${endBtnHTML}
             ${needVote ? `<p class="vx-board-nudge">아직 투표 안 하셨어요. 지금 ${attendCount}명이 참가를 눌렀어요.</p>` : ''}
-            ${currentUser ? `
+            ${currentUser && !isVoter(currentUser) ? `<p class="vx-board-nudge">정기운동 투표는 임원진 · 정회원만 해요. (나는 ${escH(roleLabels[currentUser.role] || '회원')})</p>` : currentUser ? `
               <div class="vx-vote-row" role="group" aria-label="내 참여 상태 (${currentEvent.date})">
                 ${['참가', '불참', '미정'].map(st => {
                   const on = (needVote ? '' : myStatus) === st;
@@ -2695,11 +2710,11 @@
             <h2 class="v2-h"><span>🔒</span> 건의사항</h2>
             <button onclick="window.switchTab('board', '🔒 익명 건의사항')" class="v2-more">내 건의사항</button>
           </div>
-          <p class="v2-note">익명 비밀글로 등록돼요. 작성자 이름은 누구에게도 보이지 않고, 내용은 운영진과 나만 볼 수 있어요.</p>
+          <p class="v2-note">익명 비밀글로 등록돼요. 작성자 이름은 누구에게도 보이지 않고, 내용은 임원진과 나만 볼 수 있어요.</p>
           <label for="homeSuggestionInput" class="sr-only">건의사항</label>
           <textarea id="homeSuggestionInput" rows="3" maxlength="500"
             oninput="window.handleHomeSuggestionInput(this)"
-            placeholder="${currentUser ? '운영진에게 전하고 싶은 의견을 남겨 주세요.' : '로그인 후 건의사항을 등록할 수 있습니다.'}"
+            placeholder="${currentUser ? '임원진에게 전하고 싶은 의견을 남겨 주세요.' : '로그인 후 건의사항을 등록할 수 있습니다.'}"
             class="w-full p-3 border border-gray-300 rounded-xl text-sm leading-relaxed resize-none focus:ring-2 focus:ring-indigo-600 focus:outline-none">${homeSuggestionDraft.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
           <div class="flex justify-between items-center mt-2">
             <span id="homeSuggestionCounter" class="text-xs v2-mut">${homeSuggestionDraft.length} / 500</span>
@@ -2747,7 +2762,7 @@
       app.insertBefore(top, row);
       const banner = q('banner');
       if (banner) app.insertBefore(banner, top);
-      const approve = q('approve');   /* 운영진 게스트 승인 카드는 맨 위 */
+      const approve = q('approve');   /* 임원진 게스트 승인 카드는 맨 위 */
       if (approve) app.insertBefore(approve, app.firstChild);
       const grid = q('grid');
       if (grid && !grid.children.length) grid.remove();
@@ -2823,7 +2838,7 @@
 
     /* [추가] 홈 화면 건의사항 등록: 게시판의 '🔒 익명 건의사항'(suggestions 컬렉션)에 동일하게 저장.
        - 작성자 이름은 화면 어디에도 표시되지 않음 (본인 글 확인용 ownerKey만 내부 저장)
-       - 열람은 운영진 + 작성자 본인만 가능 (canViewSuggestion 으로 목록/상세 모두 재검증) */
+       - 열람은 임원진 + 작성자 본인만 가능 (canViewSuggestion 으로 목록/상세 모두 재검증) */
     window.submitHomeSuggestion = async () => {
       if (!currentUser) return window.openLoginModal();
       const input = document.getElementById('homeSuggestionInput');
@@ -2844,7 +2859,7 @@
         if (input) input.value = '';
         const counter = document.getElementById('homeSuggestionCounter');
         if (counter) counter.innerText = '0 / 500';
-        alert('건의사항이 익명 비밀글로 등록되었습니다.\n(운영진과 작성자 본인만 볼 수 있습니다)');
+        alert('건의사항이 익명 비밀글로 등록되었습니다.\n(임원진과 작성자 본인만 볼 수 있습니다)');
       } catch (err) {
         console.error(err);
         alert('등록 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
@@ -2859,7 +2874,7 @@
     window.toggleVoteNames = () => { voteNamesOpen = !voteNamesOpen; renderHome(document.getElementById('app')); };
     function renderVoteNamesHTML(votes, dateKey) {
       const groups = { '참가': [], '불참': [], '미정': [] };
-      sampleData.members.forEach(m => {
+      sampleData.members.filter(isVoter).forEach(m => {   /* 임원진 · 정회원만 명단에 보여요 */
         const s = votes[m.name];
         (groups[s === '참가' || s === '불참' ? s : '미정']).push(m.name);
       });
@@ -2880,7 +2895,14 @@
           ${row('👍 참가', groups['참가'], 'text-emerald-700', 'bg-emerald-50 text-emerald-800 border-emerald-200')}
           ${row('🖐️ 불참', groups['불참'], 'text-rose-700', 'bg-rose-50 text-rose-800 border-rose-200')}
           ${row('🤔 미정', groups['미정'], 'text-amber-700', 'bg-amber-50 text-amber-800 border-amber-200')}
-          ${(() => { const gl = approvedGuests(dateKey).map(g => g.name); return gl.length ? row('🙋 게스트', gl, 'text-indigo-800', 'bg-indigo-50 text-indigo-800 border-indigo-200') : ''; })()}
+          ${(() => {
+            const gl = approvedGuests(dateKey);
+            if (!gl.length) return '';
+            const gchip = (g) => { const no = guestVisitNo(g.name, dateKey); return no >= GUEST_JOIN_HINT
+              ? `<span class="vx-join-hint text-[11px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-300">${escH(g.name)} <span class="text-[10px]">${no}회째 · 가입 권유</span></span>`
+              : chip(g.name, 'bg-indigo-50 text-indigo-800 border-indigo-200'); };
+            return `<div class="mb-2 last:mb-0"><p class="text-[11px] font-black text-indigo-800 mb-1">🙋 게스트 ${gl.length}명</p><div class="flex flex-wrap gap-1">${gl.map(gchip).join('')}</div></div>`;
+          })()}
         </div>` : ''}`;
     }
 
@@ -2890,8 +2912,8 @@
     };
 
     /* ==================== [추가] 정기운동 게스트 ====================
-       - 회원 누구나 신청 → 운영진이 승인/거절(사유 필수) → 승인된 게스트만 등록 (운영진이 추가하면 바로 등록)
-       - 승인 대기·거절·사유는 운영진에게만 보임. 일반 회원에게는 승인된 게스트만 보임
+       - 회원 누구나 신청 → 임원진이 승인/거절(사유 필수) → 승인된 게스트만 등록 (임원진이 추가하면 바로 등록)
+       - 승인 대기·거절·사유는 임원진에게만 보임. 일반 회원에게는 승인된 게스트만 보임
        - 승인된 게스트만 인원 수·투표 명단·엔트리에 포함 */
     const isAdminUser = () => !!(currentUser && currentUser.role === 'admin');
     const guestApproved = (g) => !g.status || g.status === 'approved';   /* 예전에 상태 없이 저장된 게스트는 승인된 것으로 봄 */
@@ -2909,10 +2931,11 @@
       const name = (input ? input.value : '').trim().slice(0, 20);
       if (!name) { if (input) input.focus(); return; }
       const memoEl = document.getElementById('guestMemo_' + dateKey);
-      const memo = (memoEl ? memoEl.value : '').trim().slice(0, 50);   /* [추가] 신청 메모 (운영진에게만 보임) */
+      const memo = (memoEl ? memoEl.value : '').trim().slice(0, 50);   /* [추가] 신청 메모 (임원진에게만 보임) */
       const list = [...(sampleData.regularGuestsByDate[dateKey] || [])];
       if (list.some(g => g.name === name && g.status !== 'rejected')) return alert('이미 신청된 게스트예요.');
-      if (sampleData.members.some(m => m.name === name)) return alert('회원 명단에 있는 이름이에요. 회원은 직접 투표해 주세요.');
+      const asMember = sampleData.members.find(m => m.name === name);
+      if (asMember && isVoter(asMember)) return alert('임원진 · 정회원 이름이에요. 직접 투표해 주세요.');   /* 준회원 · 명예회원 등은 게스트로 올릴 수 있어요 */
       const admin = isAdminUser();
       list.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, by: currentUser.name, at: new Date().toISOString(),
@@ -2922,7 +2945,7 @@
       if (memoEl) memoEl.value = '';
       try {
         await saveGuests(dateKey, list);
-        showToast(admin ? `🙋 게스트 ${name}님을 등록했어요` : `🙋 ${name}님 게스트 신청 완료! 운영진 확인 후 명단에 표시돼요`);
+        showToast(admin ? `🙋 게스트 ${name}님을 등록했어요` : `🙋 ${name}님 게스트 신청 완료! 임원진 확인 후 명단에 표시돼요`);
       } catch (err) { console.error(err); alert('저장에 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
     };
     window.approveRegularGuest = async (dateKey, id) => {
@@ -2946,7 +2969,7 @@
           <p class="text-xs text-gray-500 mb-3">${escH(dateKey)} · <strong class="text-gray-800">${escH(g.name)}</strong> (${escH(g.by || '')} 신청)</p>
           <label for="vxRejectReason" class="block text-xs font-bold text-gray-700 mb-1">거절 사유 <span class="text-rose-600">(필수)</span></label>
           <textarea id="vxRejectReason" rows="3" maxlength="200" placeholder="예: 이번 주는 인원이 꽉 찼어요" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm"></textarea>
-          <p class="text-[11px] text-gray-400 mt-1 mb-3">사유는 운영진에게만 보여요.</p>
+          <p class="text-[11px] text-gray-400 mt-1 mb-3">사유는 임원진에게만 보여요.</p>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="document.getElementById('vxRejectModal').remove()" class="py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-gray-700">취소</button>
             <button onclick="window.confirmRejectGuest('${vxJ(dateKey)}', '${vxJ(id)}')" class="py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white">거절하기</button>
@@ -2977,19 +3000,21 @@
     function guestChipHTML(dateKey, g) {
       const ok = guestApproved(g);
       const canRemove = currentUser && (isAdminUser() || g.by === currentUser.name);
+      const no = guestVisitNo(g.name, dateKey), hint = ok && no >= GUEST_JOIN_HINT;
       return `
-        <span class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-1 py-1 rounded-full border ${ok ? 'bg-indigo-50 text-indigo-800 border-indigo-100' : 'bg-white text-gray-500 border-dashed border-gray-300'}">
+        <span class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-1 py-1 rounded-full border ${hint ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : ok ? 'bg-indigo-50 text-indigo-800 border-indigo-100' : 'bg-white text-gray-500 border-dashed border-gray-300'}">
           ${escH(g.name)}<span class="font-normal text-[11px] text-gray-500">· ${escH(g.by || '')}</span>
+          ${hint ? `<span class="vx-join-hint text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white" title="게스트로 ${no}번째 참가">${no}회째 · 가입 권유</span>` : ''}
           ${ok ? '' : '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">승인 대기</span>'}
           ${ok && canRemove ? `<button onclick="window.removeRegularGuest('${vxJ(dateKey)}', '${vxJ(g.id)}')" aria-label="게스트 빼기: ${escH(g.name)}" class="w-6 h-6 rounded-full text-gray-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">✕</button>` : '<span class="w-1"></span>'}
         </span>`;
     }
     function renderGuestBoxHTML(dateKey) {
       const ok = approvedGuests(dateKey);
-      const wait = isAdminUser() ? pendingGuests(dateKey) : [];   /* 승인 대기는 운영진에게만 */
+      const wait = isAdminUser() ? pendingGuests(dateKey) : [];   /* 승인 대기는 임원진에게만 */
       return `
         <div class="mt-3 pt-3 border-t border-gray-200">
-          <p class="text-xs font-bold text-gray-600 mb-2">🙋 게스트 ${ok.length ? `<span class="text-indigo-800">${ok.length}명</span>` : ''}${wait.length ? ` <span class="text-amber-700">(승인 대기 ${wait.length})</span>` : ''} <span class="font-normal text-gray-400">· ${isAdminUser() ? (pendingGuests(dateKey).length ? '승인은 홈 맨 위 승인 카드에서' : '운영진이 추가하면 바로 등록돼요') : '신청하면 운영진 확인 후 명단에 표시돼요'}</span></p>
+          <p class="text-xs font-bold text-gray-600 mb-2">🙋 게스트 ${ok.length ? `<span class="text-indigo-800">${ok.length}명</span>` : ''}${wait.length ? ` <span class="text-amber-700">(승인 대기 ${wait.length})</span>` : ''} <span class="font-normal text-gray-400">· ${isAdminUser() ? (pendingGuests(dateKey).length ? '승인은 홈 맨 위 승인 카드에서' : '임원진이 추가하면 바로 등록돼요') : '신청하면 임원진 확인 후 명단에 표시돼요'}</span></p>
           ${ok.length || wait.length ? `<div class="flex flex-wrap gap-1.5 mb-2">${[...ok, ...wait].map(g => guestChipHTML(dateKey, g)).join('')}</div>` : ''}
           ${currentUser ? `<div class="space-y-1.5">
             <div class="flex gap-1.5">
@@ -3000,17 +3025,25 @@
               <button onclick="window.addRegularGuest('${vxJ(dateKey)}')" class="shrink-0 px-4 rounded-xl text-sm font-bold bg-indigo-950 text-white">${isAdminUser() ? '추가' : '신청'}</button>
             </div>
             <label class="sr-only" for="guestMemo_${dateKey}">신청 메모</label>
-            <input id="guestMemo_${dateKey}" type="text" maxlength="50" placeholder="메모 (선택) 예: 직장 동료, 배구 경력 2년 · 운영진만 봐요" enterkeyhint="done"
+            <input id="guestMemo_${dateKey}" type="text" maxlength="50" placeholder="메모 (선택) 예: 직장 동료, 배구 경력 2년 · 임원진만 봐요" enterkeyhint="done"
               onkeydown="if(event.key==='Enter'){event.preventDefault();window.addRegularGuest('${dateKey}')}"
               class="w-full p-2.5 border border-gray-200 rounded-xl text-xs bg-white">
           </div>` : ''}
         </div>`;
     }
-    /* [추가] 게스트 참가 기록 (운영진 전용): 오늘까지의 정기운동에 승인된 게스트 기준 */
+    /* [추가] 게스트 참가 기록 (임원진 전용): 오늘까지의 정기운동에 승인된 게스트 기준 */
+    /* 게스트로 '몇 번째' 오는지: 그 날짜까지(그날 포함) 승인된 게스트 기록 수. 회원으로 가입 처리한 기록(joined)과 임원진·정회원 이름은 세지 않아요 */
+    function guestVisitNo(name, dateKey) {
+      const m = sampleData.members.find(x => x.name === name);
+      if (m && isVoter(m)) return 0;
+      let n = 0;
+      Object.keys(sampleData.regularGuestsByDate || {}).forEach(d => { if (d <= dateKey && approvedGuests(d).some(g => g.name === name && !g.joined)) n++; });
+      return n;
+    }
     function guestHistory() {
       const today = getTodayString(), map = {};
       Object.keys(sampleData.regularGuestsByDate || {}).forEach(d => {
-        approvedGuests(d).forEach(g => {
+        approvedGuests(d).filter(g => !g.joined).forEach(g => {
           const h = map[g.name] || (map[g.name] = { name: g.name, visits: 0, upcoming: 0, last: '', by: new Set(), memo: '' });
           if (d <= today) { h.visits++; if (d > h.last) h.last = d; } else h.upcoming++;
           if (g.by) h.by.add(g.by);
@@ -3020,7 +3053,7 @@
       return Object.values(map).sort((a, b) => (b.visits - a.visits) || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, 'ko'));
     }
     function guestVisitCount(name) { const h = guestHistory().find(x => x.name === name); return h ? h.visits : 0; }
-    const GUEST_JOIN_HINT = 3;   /* 이 횟수 이상 오면 '정회원 가입 권유' 표시 */
+    const GUEST_JOIN_HINT = 3;   /* 게스트로 3번째 오는 날부터 '가입 권유' 표시 */
     function renderGuestHistoryCardHTML() {
       if (!isAdminUser()) return '';
       const rows = guestHistory();
@@ -3030,22 +3063,95 @@
             <h3 class="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-1.5"><span>👥</span> 게스트 참가 기록</h3>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">게스트 ${rows.length}명</span>
           </div>
-          <p class="text-[11px] text-gray-400 mb-3">승인된 게스트 기준, 최근 1년. ${GUEST_JOIN_HINT}회 이상 온 게스트에게는 정회원 가입을 권해 보세요.</p>
-          ${rows.length === 0 ? '<p class="text-xs text-gray-400 py-3 text-center">아직 게스트 기록이 없어요.</p>' : `<div class="space-y-1.5">${rows.map(h => `
-            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs ${h.visits >= GUEST_JOIN_HINT ? 'bg-emerald-50 border border-emerald-200' : 'bg-gray-50'}">
+          <p class="text-[11px] text-gray-400 mb-3">승인된 게스트 기준, 최근 1년. 게스트로 ${GUEST_JOIN_HINT}번째 오면 '가입 권유'로 표시돼요. 회원으로 가입한 사람은 <strong>수정 → 회원으로 가입함</strong>을 눌러 목록에서 빼 주세요.</p>
+          ${rows.length === 0 ? '<p class="text-xs text-gray-400 py-3 text-center">아직 게스트 기록이 없어요.</p>' : `<div class="space-y-1.5">${rows.map(h => { const asMem = sampleData.members.find(m => m.name === h.name); const voter = asMem && isVoter(asMem); const hint = !voter && h.visits + h.upcoming >= GUEST_JOIN_HINT; return `
+            <div data-guest-row="${escH(h.name)}" class="flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs ${hint ? 'bg-emerald-50 border border-emerald-200' : 'bg-gray-50'}">
               <span class="min-w-0">
                 <strong class="text-gray-900">${escH(h.name)}</strong>
-                ${h.visits >= GUEST_JOIN_HINT ? '<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">정회원 가입 권유</span>' : ''}
+                ${hint ? '<span class="vx-join-hint ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">가입 권유</span>' : ''}
+                ${asMem ? `<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">${escH(roleLabels[asMem.role] || '회원')}</span>` : ''}
                 <span class="block text-gray-500 mt-0.5">${[...h.by].map(escH).join(', ')} 동반${h.last ? ` · 최근 ${h.last.slice(5)}` : ''}${h.memo ? ` · ${escH(h.memo)}` : ''}</span>
               </span>
-              <span class="shrink-0 text-right">
-                <span class="block text-sm font-black text-indigo-900">${h.visits}회</span>
-                ${h.upcoming ? `<span class="block text-[10px] text-gray-500">예정 ${h.upcoming}</span>` : ''}
+              <span class="shrink-0 flex items-center gap-2">
+                <span class="text-right">
+                  <span class="block text-sm font-black text-indigo-900">${h.visits}회</span>
+                  ${h.upcoming ? `<span class="block text-[10px] text-gray-500">예정 ${h.upcoming}</span>` : ''}
+                </span>
+                <button type="button" onclick="window.openGuestEdit('${vxJ(h.name)}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-300 text-gray-700">수정</button>
               </span>
-            </div>`).join('')}</div>`}
+            </div>`; }).join('')}</div>`}
         </div>`;
     }
-    /* [추가] 운영진 메뉴에 승인 대기 숫자 */
+    /* [추가] 게스트 기록 고치기 (임원진 전용): 이름 고치기 · 메모 · 회원으로 가입함 · 기록 삭제
+       게스트 기록은 날짜마다(regularVotes/날짜 → guests) 저장돼 있어서, 그 이름이 있는 날짜를 모두 고쳐요. */
+    async function rewriteGuests(fn) {
+      let changed = 0, failed = 0;
+      for (const d of Object.keys(sampleData.regularGuestsByDate || {})) {
+        const list = sampleData.regularGuestsByDate[d] || [];
+        const next = fn(d, list);
+        if (!next) continue;
+        try { await setDoc(doc(db, "regularVotes", d), { guests: next }, { merge: true }); sampleData.regularGuestsByDate[d] = next; changed++; }
+        catch (err) { console.error(err); failed++; }
+      }
+      renderPending = false; refreshCurrentTab();
+      if (failed) alert(`${failed}개 날짜는 저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.`);
+      return changed;
+    }
+    const sameGuest = (g, name) => g.name === name && guestApproved(g) && !g.joined;
+    window.openGuestEdit = (name) => {
+      if (!isAdminUser()) return;
+      const h = guestHistory().find(x => x.name === name);
+      if (!h) return;
+      let m = document.getElementById('vxGuestEdit');
+      if (!m) { m = document.createElement('div'); m.id = 'vxGuestEdit'; document.body.appendChild(m); }
+      m.className = 'fixed inset-0 bg-black/50 z-[80] flex items-center justify-center p-4';
+      m.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5" role="dialog" aria-modal="true" aria-labelledby="vxGeTitle">
+          <h3 id="vxGeTitle" class="text-base font-black text-gray-900 mb-1">게스트 기록 수정</h3>
+          <p class="text-xs text-gray-500 mb-3"><strong class="text-gray-800">${escH(h.name)}</strong> · 참가 ${h.visits}회${h.upcoming ? ` · 예정 ${h.upcoming}` : ''}</p>
+          <label for="vxGeName" class="block text-xs font-bold text-gray-700 mb-1">이름</label>
+          <input id="vxGeName" type="text" maxlength="20" value="${escH(h.name)}" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm mb-2">
+          <label for="vxGeMemo" class="block text-xs font-bold text-gray-700 mb-1">메모</label>
+          <input id="vxGeMemo" type="text" maxlength="50" value="${escH(h.memo || '')}" placeholder="예: 직장 동료" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm mb-3">
+          <button type="button" onclick="window.saveGuestEdit('${vxJ(h.name)}')" class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-950 text-white mb-2">저장</button>
+          <button type="button" onclick="window.guestJoined('${vxJ(h.name)}')" class="w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white mb-1">회원으로 가입함</button>
+          <p class="text-[11px] text-gray-400 mb-3">게스트 목록에서 빠져요. 지난 운동의 게스트 인원은 그대로 두고, 앞으로 잡힌 게스트 신청은 지워요 (이제 직접 투표하니까요).</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="window.deleteGuestRecord('${vxJ(h.name)}')" class="py-2.5 rounded-xl text-sm font-bold bg-white text-rose-600 border border-rose-200">기록 삭제</button>
+            <button type="button" onclick="document.getElementById('vxGuestEdit').remove()" class="py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-gray-700">닫기</button>
+          </div>
+        </div>`;
+    };
+    const closeGuestEdit = () => { const m = document.getElementById('vxGuestEdit'); if (m) m.remove(); };
+    window.saveGuestEdit = async (oldName) => {
+      if (!isAdminUser()) return;
+      const name = (document.getElementById('vxGeName').value || '').trim().slice(0, 20);
+      const memo = (document.getElementById('vxGeMemo').value || '').trim().slice(0, 50);
+      if (!name) return alert('이름을 입력해 주세요.');
+      const asMember = sampleData.members.find(m => m.name === name);
+      if (asMember && isVoter(asMember)) return alert(`'${name}'은(는) 임원진 · 정회원 이름이에요. 회원으로 가입했다면 '회원으로 가입함'을 눌러 주세요.`);
+      closeGuestEdit();
+      const n = await rewriteGuests((d, list) => list.some(g => sameGuest(g, oldName))
+        ? list.map(g => sameGuest(g, oldName) ? (() => { const x = { ...g, name }; if (memo) x.memo = memo; else delete x.memo; return x; })() : g) : null);
+      if (n) showToast(`게스트 기록을 고쳤어요 (${n}개 날짜)`);
+    };
+    window.guestJoined = async (name) => {
+      if (!isAdminUser()) return;
+      if (!await vxConfirm(`'${name}'님을 회원으로 가입한 것으로 처리할까요?\n게스트 목록에서 빠지고, 앞으로 잡힌 게스트 신청은 지워져요.`)) return;
+      closeGuestEdit();
+      const today = getTodayString();
+      const n = await rewriteGuests((d, list) => list.some(g => sameGuest(g, name))
+        ? (d >= today ? list.filter(g => !sameGuest(g, name)) : list.map(g => sameGuest(g, name) ? { ...g, joined: true, joinedAt: new Date().toISOString(), joinedBy: currentUser.name } : g)) : null);
+      if (n) showToast(`'${name}'님을 회원 가입으로 처리했어요 🎉`);
+    };
+    window.deleteGuestRecord = async (name) => {
+      if (!isAdminUser()) return;
+      if (!await vxConfirm(`'${name}'님의 게스트 기록을 모든 날짜에서 지울까요?\n지난 운동의 게스트 인원도 줄어들어요. 되돌릴 수 없어요.`)) return;
+      closeGuestEdit();
+      const n = await rewriteGuests((d, list) => list.some(g => sameGuest(g, name)) ? list.filter(g => !sameGuest(g, name)) : null);
+      if (n) showToast(`게스트 기록을 지웠어요 (${n}개 날짜)`);
+    };
+    /* [추가] 임원진 메뉴에 승인 대기 숫자 */
     function totalPendingGuests() {
       const today = getTodayString();
       return Object.keys(sampleData.regularGuestsByDate || {}).filter(d => d >= today).reduce((n, d) => n + pendingGuests(d).length, 0);
@@ -3061,7 +3167,7 @@
       btn.setAttribute('aria-description', `게스트 승인 대기 ${n}명`);
     }
 
-    /* 게스트 승인 요청 카드 (운영진 전용) — 홈 맨 위(대기 있을 때)와 운영진 탭에 표시 */
+    /* 게스트 승인 요청 카드 (임원진 전용) — 홈 맨 위(대기 있을 때)와 임원진 탭에 표시 */
     function renderGuestApprovalCardHTML(forHome) {
       if (!isAdminUser()) return '';
       const today = getTodayString();
@@ -3076,7 +3182,7 @@
             <h3 class="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-1.5"><span>🙋</span> 게스트 승인 요청</h3>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${total ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-500'}">대기 ${total}명</span>
           </div>
-          ${forHome ? '<p class="text-[11px] text-gray-400 mb-2">운영진에게만 보이는 카드예요.</p>' : ''}
+          ${forHome ? '<p class="text-[11px] text-gray-400 mb-2">임원진에게만 보이는 카드예요.</p>' : ''}
           ${total === 0 ? '<p class="text-xs text-gray-400 py-3 text-center">승인을 기다리는 게스트가 없어요.</p>' : pDates.map(d => `
             <div class="mb-3 last:mb-0">
               <p class="text-[11px] font-black text-gray-700 mb-1.5">${d} 정기운동</p>
@@ -3114,6 +3220,7 @@
 
     window.updateHomeAttendance = async (dateKey, status) => {
       if(!currentUser) return window.openLoginModal();
+      if (!isVoter(currentUser)) return alert('정기운동 투표는 임원진 · 정회원만 할 수 있어요.');
       const votesObj = sampleData.regularVotesByDate[dateKey] || {};
       votesObj[currentUser.name] = status;
       sampleData.regularVotesByDate[dateKey] = votesObj;
@@ -3196,7 +3303,7 @@
           const isReg = t === 'regular';
           const votes = sampleData.regularVotesByDate[e.date] || {};
           const my = currentUser ? votes[currentUser.name] : null;
-          const canVote = isReg && !isEventPast(e) && currentUser && (currentUser.role === 'admin' || currentUser.role === 'member');
+          const canVote = isReg && !isEventPast(e) && isVoter(currentUser);
           return `<div class="v2-plate" style="padding:14px;border-radius:12px">
             <div class="flex items-center gap-2"><span class="v2-tag" style="background:${CAL_COLORS[t][0]};color:${CAL_COLORS[t][1]};${t === 'friendly' ? 'box-shadow:inset 0 0 0 1px #52525b' : ''}">${name}</span>${e.time ? `<span class="v2-num" style="font-size:20px;color:#FFB61E">${escH(e.time)}</span>` : ''}
               <button onclick="window.openEventDetail('${vxJ(e.id)}')" class="v2-btn is-sm ml-auto">자세히</button></div>
@@ -3356,7 +3463,7 @@
       });
     }
 
-    /* [수정] 일정 상세 모달: 운영진에게 수정/삭제 버튼 노출 */
+    /* [수정] 일정 상세 모달: 임원진에게 수정/삭제 버튼 노출 */
     window.openEventDetail = (eventId) => {
       const evt = sampleData.events.find(e => String(e.id) === String(eventId));
       if (!evt) return;
@@ -3387,7 +3494,7 @@
 
     /* [추가] 달력에서 본 일정을 바로 수정 */
     window.editCurrentEvent = () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('일정 수정은 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('일정 수정은 임원진만 가능합니다.');
       if (!currentViewingEventId) return;
       const targetId = currentViewingEventId;
       window.closeEventDetailModal();
@@ -3396,7 +3503,7 @@
 
     /* [추가] 달력에서 본 일정을 바로 삭제 */
     window.deleteCurrentEvent = async () => {
-      if (!currentUser || currentUser.role !== 'admin') return alert('일정 삭제는 운영진만 가능합니다.');
+      if (!currentUser || currentUser.role !== 'admin') return alert('일정 삭제는 임원진만 가능합니다.');
       if (!currentViewingEventId) return;
       const targetId = currentViewingEventId;
       if (!await vxConfirm('이 일정을 삭제하시겠습니까?')) return;
@@ -3444,7 +3551,7 @@
       const isSuggestionTab = currentBoardCategory === '🔒 익명 건의사항';
 
       if (isSuggestionTab) {
-        /* [수정] 익명 건의사항은 운영진 또는 본인이 작성한 글만 목록에 노출 */
+        /* [수정] 익명 건의사항은 임원진 또는 본인이 작성한 글만 목록에 노출 */
         const visibleSuggestions = sampleData.suggestions.filter(canViewSuggestion);
 
         posts = sortPostsByDate(visibleSuggestions.map(s => ({
@@ -3463,19 +3570,19 @@
         if (!currentUser) {
           noticeBanner = `
             <div class="bg-gray-50 border border-gray-200 text-gray-600 text-[11px] leading-relaxed p-3 rounded-xl mb-3">
-              🔒 익명 건의사항은 <strong>운영진</strong>과 <strong>작성자 본인</strong>만 열람할 수 있습니다. 로그인 후 이용해 주세요.
+              🔒 익명 건의사항은 <strong>임원진</strong>과 <strong>작성자 본인</strong>만 열람할 수 있습니다. 로그인 후 이용해 주세요.
             </div>
           `;
         } else if (currentUser.role === 'admin') {
           noticeBanner = `
             <div class="bg-indigo-50 border border-indigo-100 text-indigo-900 text-[11px] leading-relaxed p-3 rounded-xl mb-3">
-              🛡️ <strong>운영진 권한</strong>으로 전체 건의사항을 열람하고 있습니다. 작성자 정보는 운영진에게도 표시되지 않습니다.
+              🛡️ <strong>임원진 권한</strong>으로 전체 건의사항을 열람하고 있습니다. 작성자 정보는 임원진에게도 표시되지 않습니다.
             </div>
           `;
         } else {
           noticeBanner = `
             <div class="bg-amber-50 border border-amber-200 text-amber-800 text-[11px] leading-relaxed p-3 rounded-xl mb-3">
-              🔒 익명 건의사항 전체 목록은 <strong>운영진만</strong> 열람할 수 있습니다. 아래에는 <strong>내가 작성한 건의사항</strong>만 표시됩니다.
+              🔒 익명 건의사항 전체 목록은 <strong>임원진만</strong> 열람할 수 있습니다. 아래에는 <strong>내가 작성한 건의사항</strong>만 표시됩니다.
             </div>
           `;
         }
@@ -3572,7 +3679,7 @@
       if (await vxConfirm('이 글을 삭제하시겠습니까?')) {
         try {
           if (category === '🔒 익명 건의사항') {
-            /* [추가] 건의사항 삭제 권한 재확인: 운영진 또는 작성자 본인만 */
+            /* [추가] 건의사항 삭제 권한 재확인: 임원진 또는 작성자 본인만 */
             const sug = sampleData.suggestions.find(s => String(s.id) === String(postId));
             const allowed = currentUser && (currentUser.role === 'admin' || isMySuggestion(sug));
             if (!allowed) return alert('삭제 권한이 없습니다.');
@@ -3594,7 +3701,7 @@
       /* [수정] 수정 모드에서는 카테고리 권한 검사를 건너뜀 (카테고리 변경 불가 상태) */
       const isEditMode = !!document.getElementById('editPostId').value;
       if (!isEditMode && category === '공지사항' && (!currentUser || currentUser.role !== 'admin')) {
-        alert(`${category} 작성 권한이 없습니다. 운영진만 가능합니다.`);
+        alert(`${category} 작성 권한이 없습니다. 임원진만 가능합니다.`);
         document.getElementById('postCategorySelect').value = '자유게시판';
         category = '자유게시판';
       }
@@ -3626,7 +3733,7 @@
       let targetCat = defaultCategory || (currentBoardCategory === '🔒 익명 건의사항' ? '🔒 익명 건의사항' : currentBoardCategory);
       
       if (targetCat === '공지사항' && currentUser.role !== 'admin') {
-        alert(`${targetCat}은(는) 운영진만 작성 가능합니다.`);
+        alert(`${targetCat}은(는) 임원진만 작성 가능합니다.`);
         targetCat = '자유게시판';
       }
 
@@ -3796,7 +3903,7 @@
       if (category === '공지사항' && (!currentUser || currentUser.role !== 'admin')) {
         /* 수정 모드에서는 아래 수정 분기에서 작성자 본인 여부를 별도로 검증 */
         if (!document.getElementById('editPostId').value) {
-          return alert('공지사항 작성은 운영진만 가능합니다.');
+          return alert('공지사항 작성은 임원진만 가능합니다.');
         }
       }
 
@@ -3844,7 +3951,7 @@
       if (category === '🔒 익명 건의사항') {
         if (!currentUser) return window.openLoginModal();
         /* [수정] 익명성은 유지하되, 본인 글 확인용 식별 키(ownerKey)만 내부 저장.
-           ownerKey는 목록/상세/운영진 화면 어디에도 출력하지 않습니다. */
+           ownerKey는 목록/상세/임원진 화면 어디에도 출력하지 않습니다. */
         await addDoc(collection(db, "suggestions"), {
           text: title + (content ? ` - ${content}` : ''),
           date: getTodayString(),
@@ -3880,7 +3987,7 @@
         if (sug) {
           /* [추가] 익명 건의사항 상세 열람 권한 재검증 */
           if (!canViewSuggestion(sug)) {
-            return alert('익명 건의사항은 운영진과 작성자 본인만 열람할 수 있습니다.');
+            return alert('익명 건의사항은 임원진과 작성자 본인만 열람할 수 있습니다.');
           }
           post = {
             id: sug.id,
@@ -4033,7 +4140,7 @@
             return `<section class="v2-plate" style="padding:0;overflow:hidden" aria-label="내 프로필">
               <div class="flex justify-between items-start gap-3" style="padding:18px 16px 14px">
                 <div class="min-w-0">
-                  <span class="v2-tag ${currentUser.role === 'coach' ? 'is-amber' : 'is-red'}">${roleLabels[currentUser.role] || '일반회원'}</span>
+                  <span class="v2-tag ${currentUser.role === 'coach' ? 'is-amber' : 'is-red'}">${roleLabels[currentUser.role] || '정회원'}</span>
                   <p class="v2-num" style="margin:8px 0 0;font-size:32px;color:#fff">${_me && _me.number !== undefined && _me.number !== '' ? `<span style="color:#FFB61E;margin-right:8px">${escH(String(_me.number))}</span>` : ''}${escH(currentUser.name)}</p>
                   ${jd ? `<p class="text-xs" style="margin:6px 0 0;color:#a1a1aa">${jd[0]}년 ${parseInt(jd[1], 10)}월 ${parseInt(jd[2], 10)}일 가입 · 그날부터 출석을 세요</p>` : ''}
                 </div>
@@ -4043,9 +4150,9 @@
                 </div>
               </div>
               <div class="v2-stats" style="margin-top:0">
-                <div style="padding-bottom:14px"><span class="v2-num is-red">${rate}<small>%</small></span><p>출석률</p></div>
-                <div style="padding-bottom:14px"><span class="v2-num">${cnt}<small>회</small></span><p>출석</p></div>
-                <div style="padding-bottom:14px"><span class="v2-num is-amber">${myStreak.current}<small>회</small></span><p>연속 출석</p></div>
+                <div style="padding-bottom:14px"><span class="v2-num is-red">${isVoter(currentUser) ? `${rate}<small>%</small>` : '–'}</span><p>출석률</p></div>
+                <div style="padding-bottom:14px"><span class="v2-num">${isVoter(currentUser) ? `${cnt}<small>회</small>` : '–'}</span><p>출석</p></div>
+                <div style="padding-bottom:14px"><span class="v2-num is-amber">${isVoter(currentUser) ? `${myStreak.current}<small>회</small>` : '–'}</span><p>연속 출석</p></div>
               </div>
             </section>`;
           })()}
@@ -4082,21 +4189,21 @@
     window.changeMyPostsPage = (p) => { pageState.myPosts = p; renderMyInfoTab(document.getElementById('app')); };
     window.changeMyCommentsPage = (p) => { pageState.myComments = p; renderMyInfoTab(document.getElementById('app')); };
 
-    // ==================== 5. 운영진 탭 ====================
+    // ==================== 5. 임원진 탭 ====================
     function renderAdminTab(container) {
       if (!currentUser || currentUser.role !== 'admin') {
         container.innerHTML = `
           <div class="bg-white rounded-2xl p-8 text-center shadow-sm border border-gray-100 max-w-md mx-auto my-8">
             <span class="text-4xl block mb-3">🛡️</span>
-            <h3 class="text-base sm:text-lg font-black text-gray-900 mb-2">운영진 전용 페이지</h3>
-            <p class="text-xs text-gray-500 mb-5">운영진 권한이 있는 계정으로 로그인 후 이용해 주세요.</p>
+            <h3 class="text-base sm:text-lg font-black text-gray-900 mb-2">임원진 전용 페이지</h3>
+            <p class="text-xs text-gray-500 mb-5">임원진 권한이 있는 계정으로 로그인 후 이용해 주세요.</p>
             <button onclick="window.openLoginModal()" class="bg-indigo-950 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md hover:bg-indigo-900">로그인 하기</button>
           </div>
         `;
         return;
       }
 
-      /* 비밀번호 칸: 운영진 화면을 열 때 한 번 받아 와요 */
+      /* 비밀번호 칸: 임원진 화면을 열 때 한 번 받아 와요 */
       if (!memberPwLoaded) loadMemberPw().then(() => { if (currentTab === 'admin') refreshCurrentTab(); }).catch(e => console.warn('비밀번호 불러오기 실패', e));
       const sortedMembers = sortMembers(sampleData.members);
       const sortedEvents = sortEventsByDate(sampleData.events);
@@ -4127,7 +4234,8 @@
       }
 
       const curVotes = sampleData.regularVotesByDate[selectedAdminDate] || {};
-      const pagedVoteMembers = paginate(sortedMembers, 5, pageState.adminRegularVotes);
+      const voteMembers = sortedMembers.filter(isVoter);   /* 임원진 · 정회원만 */
+      const pagedVoteMembers = paginate(voteMembers, 5, pageState.adminRegularVotes);
       const reactionLogHTML = renderAdminReactionLogHTML();
       const todayEndCardHTML = renderTodayWorkoutAdminCardHTML();
 
@@ -4138,12 +4246,12 @@
           ${(() => {
             const nextReg = sampleData.events.filter(e => e.type === 'regular' && !isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date))[0];
             const nv = nextReg ? sampleData.regularVotesByDate[nextReg.date] || {} : {};
-            const voters = sampleData.members.filter(m => m.role === 'admin' || m.role === 'member');
+            const voters = sampleData.members.filter(isVoter);
             const noVote = nextReg ? voters.filter(m => !nv[m.name]).length : 0;
             const pend = totalPendingGuests();
-            return `<section class="v2-plate" aria-label="운영진 요약">
+            return `<section class="v2-plate" aria-label="임원진 요약">
               <div class="flex justify-between items-center gap-3">
-                <div><span class="v2-tag is-amber">운영진 모드</span><h2 class="v2-num" style="margin:8px 0 0;font-size:24px;color:#fff">동호회 종합 관리</h2></div>
+                <div><span class="v2-tag is-amber">임원진 모드</span><h2 class="v2-num" style="margin:8px 0 0;font-size:24px;color:#fff">동호회 종합 관리</h2></div>
                 <button onclick="window.openWritePostModal('공지사항')" class="v2-btn is-red shrink-0">공지 작성</button>
               </div>
               <div class="v2-stats">
@@ -4168,9 +4276,9 @@
           <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
             <div class="flex justify-between items-start mb-1 flex-wrap gap-2">
               <h3 class="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-1.5"><span>🏆</span> 회원 출석률 순위</h3>
-              <span class="text-[10px] font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full shrink-0">정기운동 ${rankData.totalPastEvents}회 기준 · 운영진/일반회원</span>
+              <span class="text-[10px] font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full shrink-0">정기운동 ${rankData.totalPastEvents}회 기준 · 임원진/정회원</span>
             </div>
-            <p class="text-[11px] text-gray-400 mb-3 leading-relaxed">오늘 이전에 종료된 <strong>정기운동</strong> 일정에서 '참가'로 기록된 비율이 높은 순서입니다. (쉼회원 · 코치 제외) 가입일이 입력된 회원은 <strong>가입일 이후</strong> 정기운동만 집계하고, 그 운동이 <strong>${MIN_RANK_EVENTS}회 미만</strong>이면 '집계 중'으로 표시되며 순위에서 제외돼요.</p>
+            <p class="text-[11px] text-gray-400 mb-3 leading-relaxed">오늘 이전에 종료된 <strong>정기운동</strong> 일정에서 '참가'로 기록된 비율이 높은 순서입니다. (준회원 · 쉼회원 · 명예회원 · 코치 제외) 가입일이 입력된 회원은 <strong>가입일 이후</strong> 정기운동만 집계하고, 그 운동이 <strong>${MIN_RANK_EVENTS}회 미만</strong>이면 '집계 중'으로 표시되며 순위에서 제외돼요.</p>
 
             ${rankData.totalPastEvents === 0 || totalRankRows === 0 ? `
               <p class="text-xs text-gray-400 py-6 text-center">집계할 지난 정기운동 일정 또는 대상 회원이 없습니다.</p>
@@ -4204,7 +4312,7 @@
                         <div class="flex items-center justify-between gap-2 mb-1">
                           <div class="flex items-center gap-1.5 min-w-0">
                             <span class="text-xs font-bold text-gray-900 truncate">${escH(r.name)}</span>
-                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.role === 'admin' ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-200 text-gray-700'}">${roleLabels[r.role] || '일반회원'}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.role === 'admin' ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-200 text-gray-700'}">${roleLabels[r.role] || '정회원'}</span>
                             ${r.qualified === false ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 shrink-0">집계 중 ${r.total}/${r.need}</span>` : ''}
                             ${r.joinDate ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 shrink-0">가입 ${r.joinDate.substring(2)}</span>` : ''}
                             ${isMe ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">나</span>' : ''}
@@ -4301,7 +4409,7 @@
                       <td class="p-2.5 font-bold text-gray-900">${escH(m.name)}</td>
                       <td class="p-2.5">
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${m.role === 'admin' ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-100 text-gray-700'}">
-                          ${roleLabels[m.role] || '일반회원'}
+                          ${roleLabels[m.role] || '정회원'}
                         </span>
                       </td>
                       <td class="p-2.5 text-[11px] text-gray-600">${m.joinDate || '<span class="text-gray-400">처음부터</span>'}</td>
@@ -4358,7 +4466,7 @@
             </div>
 
             <div class="space-y-2">
-              ${sortedMembers.length === 0 ? '<p class="text-xs text-gray-400 py-5 text-center">등록된 회원이 없습니다.</p>' : ''}
+              ${voteMembers.length === 0 ? '<p class="text-xs text-gray-400 py-5 text-center">투표 대상(임원진 · 정회원)이 없습니다.</p>' : ''}
               ${pagedVoteMembers.map(m => {
                 const status = curVotes[m.name] || '미정';
                 return `
@@ -4373,7 +4481,7 @@
                 `;
               }).join('')}
             </div>
-            ${renderPaginationUI(sortedMembers.length, 5, pageState.adminRegularVotes, 'changeAdminRegularVotesPage')}
+            ${renderPaginationUI(voteMembers.length, 5, pageState.adminRegularVotes, 'changeAdminRegularVotesPage')}
           </div>
 
           ${reactionLogHTML}
@@ -4381,7 +4489,7 @@
           <!-- Section 5: 익명 건의사항 검토 (작성자 비공개 유지) -->
           <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
             <h3 class="text-xs sm:text-sm font-black text-gray-900 mb-1 flex items-center gap-1.5"><span>🔒</span> 익명 건의사항 목록</h3>
-            <p class="text-[11px] text-gray-400 mb-3">운영진만 열람 가능한 영역입니다. 작성자 정보는 운영진에게도 표시되지 않습니다.</p>
+            <p class="text-[11px] text-gray-400 mb-3">임원진만 열람 가능한 영역입니다. 작성자 정보는 임원진에게도 표시되지 않습니다.</p>
             <div class="space-y-2">
               ${sampleData.suggestions.length === 0 ? '<p class="text-xs text-gray-400 py-5 text-center">접수된 건의사항이 없습니다.</p>' : ''}
               ${pagedSuggestions.map(s => `
@@ -4463,7 +4571,7 @@
 
 
     /* [개선] 회원 명단 엑셀 · 회원 추가/수정/삭제 · 일정 추가/수정/삭제 · 건의사항 삭제 코드는
-       운영진만 받는 vega-admin.js 로 옮겼어요 (일반 회원 휴대폰이 가벼워짐). */
+       임원진만 받는 vega-admin.js 로 옮겼어요 (일반 회원 휴대폰이 가벼워짐). */
 
     /* ===== VEGA 확장 모듈 연결 ===== */
     window.__vega = {

@@ -1,5 +1,5 @@
 /* VEGA 투표 모듈: 일정 참가 투표(대회·친선전·회식·기타) + 자유 투표
-   - 일정 참가 투표: 운영진만 만들 수 있어요. 일정 상세 창에 참가·불참·미정 버튼이 나와요.
+   - 일정 참가 투표: 임원진만 만들 수 있어요. 일정 상세 창에 참가·불참·미정 버튼이 나와요.
    - 자유 투표: 모든 회원이 만들 수 있어요. 선택지 2~8개, 여러 개 고르기, 이름 공개, 마감일.
    - 데이터: Firestore 'polls' 컬렉션. 문서 하나 = 투표 하나.
      { kind: 'event'|'free', title, desc, options[], multi, showNames, date(마감일 YYYY-MM-DD),
@@ -166,7 +166,7 @@ function eventBoxHTML(evt) {
   ${isAdmin() ? staffHTML(p) : ''}`;
 }
 function staffHTML(p) {
-  return `<div class="vp-staff"><p>${isAdmin() ? '운영진' : '만든 사람'}에게만 보여요</p>
+  return `<div class="vp-staff"><p>${isAdmin() ? '임원진' : '만든 사람'}에게만 보여요</p>
     <div style="display:flex;gap:8px">
       ${isOpen(p) ? `<button class="vp-btn is-ink" onclick="vpNudge('${vxJ(p.id)}')">독려 복사</button>` : ''}
       <button class="vp-btn is-line-red" onclick="vpClose('${vxJ(p.id)}', ${p.closed ? 'false' : 'true'})">${p.closed ? '다시 열기' : '지금 마감'}</button>
@@ -274,7 +274,7 @@ window.vpVote = async (id, opt) => {
   }
 };
 
-/* ---------- 운영진·만든 사람: 독려 · 마감 · 삭제 ---------- */
+/* ---------- 임원진·만든 사람: 독려 · 마감 · 삭제 ---------- */
 window.vpNudge = async (id) => {
   const p = findPoll(id); if (!p) return;
   const nv = notVoted(p);
@@ -300,7 +300,7 @@ window.vpDelete = async (id) => {
   } catch (e) { console.error(e); alert('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
 };
 
-/* ---------- 일정 참가 투표 만들기 (운영진) ---------- */
+/* ---------- 일정 참가 투표 만들기 (임원진) ---------- */
 async function addEventPoll(evt, deadline) {
   if (pollOfEvent(evt.id)) return V.showToast('이미 참가 투표가 있어요');
   await addDoc(collection(db, 'polls'), {

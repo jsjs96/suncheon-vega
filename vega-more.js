@@ -134,7 +134,7 @@ inject();
 /* ======================================================================
    [추가] 화면 다듬기 (모든 탭 공통)
    1) 카드 제목의 이모지를 선 아이콘으로 통일
-   2) 운영진 탭: 카드 접기/펼치기 + 위쪽 바로가기 버튼 (펼친 상태는 기기에 기억)
+   2) 임원진 탭: 카드 접기/펼치기 + 위쪽 바로가기 버튼 (펼친 상태는 기기에 기억)
    화면이 그려질 때마다 자동으로 다시 적용됩니다.
    ====================================================================== */
 const VX_ICONS = {
@@ -401,7 +401,7 @@ const FB_VER = '10.9.0';
 let vxPushBusy = false;
 const vxPushOn = () => { try { return localStorage.getItem('vxPush') === '1'; } catch (e) { return false; } };
 function vxPushState() {
-  if (!VAPID_KEY) return { ok: false, why: '운영진이 알림 설정을 마치면 켤 수 있어요.' };
+  if (!VAPID_KEY) return { ok: false, why: '임원진이 알림 설정을 마치면 켤 수 있어요.' };
   if (!('serviceWorker' in navigator) || !('Notification' in window)) return { ok: false, why: '이 브라우저는 알림을 받을 수 없어요.' };
   if (!('PushManager' in window)) return { ok: false, why: vxIsIOS() ? '아이폰은 사파리에서 홈 화면에 추가한 앱에서 켤 수 있어요.' : '이 브라우저는 알림을 받을 수 없어요.' };
   if (Notification.permission === 'denied') return { ok: false, why: '알림이 차단돼 있어요. 휴대폰 설정 → 앱(또는 브라우저) → 알림에서 허용해 주세요.' };
@@ -473,7 +473,7 @@ window.addEventListener('vega:render', () => {
   vxPushChecked = u.name;
   setTimeout(() => vxPushSave(true).catch(e => console.warn('push refresh', e)), 3000);
 });
-/* 홈 화면 안내 팝업: 투표 알림이 꺼진 운영진·회원에게 켜 달라고 안내 ('나중에'를 누르면 3일 동안 안 띄움) */
+/* 홈 화면 안내 팝업: 투표 알림이 꺼진 임원진·회원에게 켜 달라고 안내 ('나중에'를 누르면 3일 동안 안 띄움) */
 const VX_ASK_DAYS = 3;
 let vxPushAskShown = false, vxPushAskRetry = 0;
 function vxPushAskKey(u) { return 'vxPushAsk_' + u.name; }
@@ -537,8 +537,8 @@ window.addEventListener('vega:render', () => setTimeout(vxMaybePushAsk, 1200));
   };
 })();
 
-/* ---------- [개선] 관리자 페이지 코드는 운영진에게만 따로 받기 (vega-admin.js) ----------
-   일반 회원 휴대폰은 관리자 화면 코드를 받지 않아 가벼워져요. 운영진으로 로그인하면 그때 받아요. */
+/* ---------- [개선] 관리자 페이지 코드는 임원진에게만 따로 받기 (vega-admin.js) ----------
+   일반 회원 휴대폰은 관리자 화면 코드를 받지 않아 가벼워져요. 임원진으로 로그인하면 그때 받아요. */
 let vxAdmLoad = null;
 function vxLoadAdmin() {
   const u = U();
