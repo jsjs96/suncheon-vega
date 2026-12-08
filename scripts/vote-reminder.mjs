@@ -5,7 +5,9 @@
    - [수정] GitHub 예약 실행은 몇 시간씩 늦게 시작될 때가 있어요. 그래서
        · 오후 1시~4시 사이에 여러 번 실행되게 예약하고, 그날 처음 도착한 실행만 보내요 (meta/voteReminder에 보낸 날짜 기록).
        · 한국 시간 오후 12시~6시 사이가 아니거나 운동 시작 30분 전이 지났으면 보내지 않아요 (늦은 밤·다음 날 잘못 보내기 방지).
-       · Actions 탭에서 직접 실행하면 시간 제한 없이 바로 보내요. */
+       · Actions 탭에서 직접 실행하면 시간 제한 없이 바로 보내요.
+   - [추가] GitHub 예약 실행이 10시간 넘게 늦어서, 바깥 예약 서비스(cron-job.org)가 매일 정해진 시각에 이 작업을 실행해요.
+       그때는 auto=yes 가 붙어서 오고, 예약 실행과 똑같이 시간 확인 · 하루 한 번만 보내기가 적용돼요. */
 import admin from 'firebase-admin';
 
 const APP_URL = 'https://jsjs96.github.io/suncheon-vega/';
@@ -21,10 +23,12 @@ const kstMin = kstNow.getUTCHours() * 60 + kstNow.getUTCMinutes();
 const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const date = (process.env.FORCE_DATE || '').trim() || kstToday;
 const testName = (process.env.TEST_NAME || '').trim();
-const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || !!(process.env.FORCE_DATE || '').trim();
+const auto = (process.env.AUTO_RUN || '').trim().toLowerCase() === 'yes';   /* 바깥 예약 서비스가 보낸 실행 */
+const manual = !auto && (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || !!(process.env.FORCE_DATE || '').trim());
+console.log(`실행 방식: ${auto ? '바깥 예약 (cron-job.org)' : manual ? '직접 실행' : 'GitHub 예약'} · 한국 시간 ${kstToday} ${String(Math.floor(kstMin / 60)).padStart(2, '0')}:${String(kstMin % 60).padStart(2, '0')}`);
 const SEND_FROM = 12 * 60, SEND_UNTIL = 18 * 60, BEFORE_START = 30;
 if (!manual && !testName && (kstMin < SEND_FROM || kstMin >= SEND_UNTIL)) {
-  console.log(`지금 한국 시간 ${hm(kstMin)}: 보내는 시간(${hm(SEND_FROM)}~${hm(SEND_UNTIL)})이 아니라서 보내지 않아요. (GitHub 예약 실행이 늦게 시작됨)`);
+  console.log(`지금 한국 시간 ${hm(kstMin)}: 보내는 시간(${hm(SEND_FROM)}~${hm(SEND_UNTIL)})이 아니라서 보내지 않아요. (예약 실행이 늦게 시작됨)`);
   process.exit(0);
 }
 
@@ -50,7 +54,7 @@ if (!testName) {
   const claimed = await db.runTransaction(async (tx) => {
     const m = await tx.get(markRef);
     if (!manual && m.exists && m.data().lastDate === date) return false;
-    tx.set(markRef, { lastDate: date, at: admin.firestore.FieldValue.serverTimestamp(), by: manual ? 'manual' : 'schedule' }, { merge: true });
+    tx.set(markRef, { lastDate: date, at: admin.firestore.FieldValue.serverTimestamp(), by: manual ? 'manual' : auto ? 'external' : 'schedule' }, { merge: true });
     return true;
   });
   if (!claimed) { console.log(`${date}: 오늘 알림은 이미 보냈어요. 건너뛰어요.`); process.exit(0); }

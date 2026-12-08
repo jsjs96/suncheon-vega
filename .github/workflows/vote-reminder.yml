@@ -1,5 +1,7 @@
 name: 정기운동 투표 알림
 
+# 매일 실행은 바깥 예약 서비스(cron-job.org)가 정시에 이 작업을 눌러 줘요 (auto=yes).
+# 아래 GitHub 예약은 그쪽이 멈췄을 때를 위한 예비예요. GitHub 예약은 10시간 넘게 늦을 때가 많아요.
 on:
   schedule:
     # GitHub 예약 실행은 몇 시간씩 늦게 시작될 때가 많아서, 한국 시간 오후 1시 7분부터 4시 7분까지 30분마다 실행해요.
@@ -15,6 +17,9 @@ on:
         required: false
       date:
         description: '날짜 지정 (예: 2026-12-01, 비우면 오늘)'
+        required: false
+      auto:
+        description: '바깥 예약 서비스 전용 (사람이 누를 때는 비워 두세요)'
         required: false
 
 # 여러 실행이 겹치지 않게 차례로
@@ -37,3 +42,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TEST_NAME: ${{ github.event.inputs.test_name }}
           FORCE_DATE: ${{ github.event.inputs.date }}
+          AUTO_RUN: ${{ github.event.inputs.auto }}
