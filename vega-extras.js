@@ -97,7 +97,7 @@ function getLineupCandidates(L) {
   const evt = sampleData.events.find(e => String(e.id) === String(L.eventId));
   const votes = (evt && evt.type === 'regular') ? (sampleData.regularVotesByDate[evt.date] || null) : null;
   const names = sortMembers(sampleData.members)
-    .filter(m => m.role === 'admin' || m.role === 'member')
+    .filter(m => V.isVoter(m) || (V.mayVote(m) && votes && votes[m.name] === '참가'))   /* 쉼회원 · 명예회원은 참가를 눌렀을 때만 */
     .map(m => m.name);
   const all = [...names, ...(L.guests || [])];
   const used = new Set([...L.placed.map(p => p.name), ...L.bench]);

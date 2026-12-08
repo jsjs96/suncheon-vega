@@ -201,7 +201,8 @@ function vxNextReg() {
   if (!ev) return null;
   const votes = sd.regularVotesByDate[ev.date] || {};
   const voters = sd.members.filter(m => (m.role === 'admin' || m.role === 'member') && (!m.joinDate || ev.date >= m.joinDate));
-  const yes = voters.filter(m => votes[m.name] === '참가').length, no = voters.filter(m => votes[m.name] === '불참').length;
+  const extra = sd.members.filter(m => V.mayVote(m) && !V.isVoter(m));   /* 쉼회원 · 명예회원: 수에만 더함 */
+  const yes = [...voters, ...extra].filter(m => votes[m.name] === '참가').length, no = [...voters, ...extra].filter(m => votes[m.name] === '불참').length;
   const undecided = voters.filter(m => !votes[m.name] || votes[m.name] === '미정').map(m => m.name);
   return { ev, yes, no, undecided, total: voters.length };
 }

@@ -287,9 +287,10 @@ const errors = [];
   };
   const r1 = await open({ name: '최지상', role: 'admin' }, { members: more, votes, vp: { width: 1366, height: 900 } });
   const names = await r1.locator('[data-pc="names"]').textContent();
-  ok(names.includes('김민수') && !['준회원A', '명예B', '코치님', '한지민'].some(n => names.includes(n)), '투표 명단에는 임원진 · 정회원만 보임');
+  ok(names.includes('김민수') && !['준회원A', '코치님', '한지민'].some(n => names.includes(n)), '투표 명단: 임원진 · 정회원 + 투표한 쉼·명예회원만 (투표 안 한 쉼회원 · 준회원 · 코치는 안 보임)');
+  ok(await r1.locator('[data-pc="names"] .vx-extra-tag').count() === 1 && names.includes('명예B'), '투표한 명예회원은 명단에 · 명예 표시와 함께 나옴');
   const stat = await r1.locator('[data-pc="vote"] .vx-stat-n').allTextContents();
-  ok(stat[0] === '0' && stat[3] === '4', `투표 숫자도 임원진 · 정회원만 셈 (참가 ${stat[0]}, 미정 ${stat[3]})`);
+  ok(stat[0] === '1' && stat[3] === '4', `참가 수에는 명예회원도 더하고, 미정은 임원진 · 정회원만 (참가 ${stat[0]}, 미정 ${stat[3]})`);
   const rk = await r1.evaluate(() => window.__vega.rank().rows.map(r => r.name));
   ok(rk.length === 4 && !rk.includes('준회원A') && !rk.includes('명예B'), '출석률 순위도 임원진 · 정회원만');
   await shot(r1, 'roles-vote-card');
@@ -299,7 +300,9 @@ const errors = [];
   ok(JSON.stringify(opts) === JSON.stringify(['임원진', '정회원', '준회원', '쉼회원', '명예회원', '코치']) && await r1.inputValue('#addMemberRole') === 'member', '회원 구분 6가지, 새 회원 기본은 정회원');
   await r1.evaluate(() => window.switchTab('admin')); await r1.waitForTimeout(400);
   await r1.evaluate(() => window.vxAdmGo('more')); await r1.waitForTimeout(300);
-  ok(await r1.evaluate(() => { const b = [...document.querySelectorAll('button[onclick*="updateAdminMemberAttendance"]')].map(x => x.getAttribute('onclick')); return b.some(x => x.includes('김민수')) && !b.some(x => /준회원A|명예B|코치님|한지민/.test(x)); }), '참가 명단 수정에도 임원진 · 정회원만');
+  ok(await r1.evaluate(() => { const b = [...document.querySelectorAll('button[onclick*="updateAdminMemberAttendance"]')].map(x => x.getAttribute('onclick')); return b.some(x => x.includes('김민수')) && b.some(x => x.includes('한지민')) && !b.some(x => /준회원A|코치님/.test(x)); }), '참가 명단 수정: 투표할 수 있는 회원만 (준회원 · 코치 제외)');
+  await r1.evaluate(() => window.changeAdminRegularVotesPage(2)); await r1.waitForTimeout(200);
+  ok(await r1.evaluate(() => [...document.querySelectorAll('button[onclick*="updateAdminMemberAttendance"]')].some(x => x.getAttribute('onclick').includes('명예B'))), '참가 명단 수정 2쪽에 명예회원');
   await r1.evaluate(() => window.vxAdmGo('more', '게스트 참가 기록')); await r1.waitForTimeout(400);
   ok(await r1.locator('[data-guest-row="손님갑"]').isVisible(), '관리자 더보기에서 게스트 기록 카드가 열림'); await shot(r1, 'guest-history');
   ok(await r1.locator('[data-guest-row="손님갑"] .vx-join-hint').count() === 1, '게스트 기록에도 가입 권유');
@@ -320,7 +323,7 @@ const errors = [];
   ok(await gname(ds(-30)) === '손님갑순*+', '게스트 기록 삭제');
 
   const as = await open({ name: '준회원A', role: 'associate' }, { members: more, votes });
-  ok(await as.locator('[data-pc="vote"] .vx-vote-btn').count() === 0 && (await as.locator('[data-pc="vote"]').textContent()).includes('임원진 · 정회원만'), '준회원에게는 투표 버튼 대신 안내');
+  ok(await as.locator('[data-pc="vote"] .vx-vote-btn').count() === 0 && (await as.locator('[data-pc="vote"]').textContent()).includes('정기운동 투표는 임원진'), '준회원에게는 투표 버튼 대신 안내');
   await as.locator('[data-pc="vote"]').scrollIntoViewIfNeeded(); await shot(as, 'associate-home');
   ok((await as.locator('[data-pc="att"]').textContent()).includes('집계해요'), '준회원은 출석률 대신 안내');
   await as.evaluate(() => window.updateHomeAttendance(Object.keys(window.__FAKE.regularVotes).sort().pop(), '참가')); await as.waitForTimeout(200);
@@ -329,6 +332,15 @@ const errors = [];
   await as.evaluate(() => window.switchTab('myinfo')); await as.waitForTimeout(300);
   ok((await as.locator('.v2-plate .v2-tag').first().textContent()).trim() === '준회원', '나의 정보에 회원 구분 표시');
   await shot(as, 'associate-myinfo');
+
+  /* 쉼회원: 투표는 되지만 집계에는 안 들어감 */
+  const rs = await open({ name: '한지민', role: 'rest' }, { members: more, votes });
+  ok(await rs.locator('[data-pc="vote"] .vx-vote-btn').count() === 3, '쉼회원에게는 투표 버튼이 보임');
+  await rs.click('[data-pc="vote"] .vx-vote-btn:has-text("참가")'); await rs.waitForTimeout(300);
+  ok(await rs.evaluate((d) => window.__FAKE.regularVotes[d].votes['한지민'] === '참가', ds(2)), '쉼회원 투표가 저장됨');
+  ok((await rs.locator('[data-pc="vote"] .vx-stat-n').first().textContent()) === '2', '쉼회원 참가도 인원 수에 더해짐');
+  ok(await rs.evaluate(() => !window.__vega.rank().rows.some(r => r.name === '한지민')) && (await rs.locator('[data-pc="att"]').textContent()).includes('집계해요'), '쉼회원은 출석률 · 순위 집계에 안 들어감');
+  await shot(rs, 'rest-voted');
 
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
