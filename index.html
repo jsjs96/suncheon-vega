@@ -6,7 +6,7 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '42';
+  <script>window.VEGA_V = '43';
     /* 화면 버튼(onclick)에 이름·글 같은 값을 넣을 때 꼭 이걸로 감싸요. 따옴표 등이 들어 있어도 코드로 실행되지 않게 막아 줘요. */
     window.vxJ = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
@@ -675,6 +675,11 @@
     /* 정기운동 투표 명단 · 출석률 집계 대상: 임원진 + 정회원만 (나머지는 투표 명단에 안 보이고 집계도 안 해요) */
     const isVoterRole = (r) => r === 'admin' || r === 'member';
     const isVoter = (m) => !!m && isVoterRole(m.role);
+    /* 쉼회원 · 명예회원도 투표할 수 있어요. 단 출석률 · 순위 · 미정 집계에는 안 들어가고,
+       투표했을 때만 명단에 이름이 나오고 참가 인원 수에 더해져요. (준회원 · 코치는 투표하지 않아요) */
+    const mayVoteRole = (r) => isVoterRole(r) || r === 'rest' || r === 'honorary';
+    const mayVote = (m) => !!m && mayVoteRole(m.role);
+    const isExtraVoter = (m) => mayVote(m) && !isVoter(m);
 
     function sortMembers(members) {
       return [...members].sort((a, b) => {
@@ -993,7 +998,7 @@
         ? '<p class="text-xs text-gray-500 py-3 text-center">오늘 예정된 정기운동이 없습니다.</p>'
         : todays.map(evt => {
             const votes = sampleData.regularVotesByDate[evt.date] || {};
-            const vv = sampleData.members.filter(isVoter).map(m => votes[m.name]);   /* 임원진 · 정회원만 */
+            const vv = sampleData.members.filter(mayVote).map(m => votes[m.name]);   /* 쉼회원 · 명예회원은 투표했을 때만 더해짐 */
             const attend = vv.filter(v => v === '참가').length;
             const absent = vv.filter(v => v === '불참').length;
             const finished = evt.finished === true;
@@ -2545,7 +2550,8 @@
       const curDateVotes = sampleData.regularVotesByDate[dateKey] || {};
 
       let attendCount = 0, absentCount = 0, pendingCount = 0;
-      const homeVoters = sampleData.members.filter(isVoter);   /* 임원진 · 정회원만 셈 */
+      /* 임원진 · 정회원은 모두 셈 (안 누르면 미정). 쉼회원 · 명예회원은 참가 · 불참을 눌렀을 때만 수에 더함 */
+      const homeVoters = sampleData.members.filter(m => isVoter(m) || (isExtraVoter(m) && (curDateVotes[m.name] === '참가' || curDateVotes[m.name] === '불참')));
       const totalCapacity = homeVoters.length > 0 ? homeVoters.length : 20;
 
       homeVoters.forEach(m => {
@@ -2630,7 +2636,8 @@
 
             ${endBtnHTML}
             ${needVote ? `<p class="vx-board-nudge">아직 투표 안 하셨어요. 지금 ${attendCount}명이 참가를 눌렀어요.</p>` : ''}
-            ${currentUser && !isVoter(currentUser) ? `<p class="vx-board-nudge">정기운동 투표는 임원진 · 정회원만 해요. (나는 ${escH(roleLabels[currentUser.role] || '회원')})</p>` : currentUser ? `
+            ${currentUser && !mayVote(currentUser) ? `<p class="vx-board-nudge">정기운동 투표는 임원진 · 정회원 · 쉼회원 · 명예회원이 해요. (나는 ${escH(roleLabels[currentUser.role] || '회원')})</p>` : currentUser ? `
+              ${isExtraVoter(currentUser) ? `<p class="text-[11px] mb-2" style="color:#a1a1aa">${escH(roleLabels[currentUser.role])}은 투표하면 명단과 참가 인원에 들어가요. 출석률에는 세지 않아요.</p>` : ''}
               <div class="vx-vote-row" role="group" aria-label="내 참여 상태 (${currentEvent.date})">
                 ${['참가', '불참', '미정'].map(st => {
                   const on = (needVote ? '' : myStatus) === st;
@@ -2874,13 +2881,15 @@
     window.toggleVoteNames = () => { voteNamesOpen = !voteNamesOpen; renderHome(document.getElementById('app')); };
     function renderVoteNamesHTML(votes, dateKey) {
       const groups = { '참가': [], '불참': [], '미정': [] };
-      sampleData.members.filter(isVoter).forEach(m => {   /* 임원진 · 정회원만 명단에 보여요 */
+      const extraTag = {};
+      sampleData.members.filter(mayVote).forEach(m => {   /* 임원진 · 정회원은 늘 보이고, 쉼회원 · 명예회원은 참가 · 불참을 눌렀을 때만 보여요 */
         const s = votes[m.name];
+        if (isExtraVoter(m)) { if (s !== '참가' && s !== '불참') return; extraTag[m.name] = m.role === 'rest' ? '쉼' : '명예'; }
         (groups[s === '참가' || s === '불참' ? s : '미정']).push(m.name);
       });
       Object.values(groups).forEach(g => g.sort((a, b) => a.localeCompare(b, 'ko')));
       const me = currentUser ? currentUser.name : null;
-      const chip = (n, cls) => `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cls} ${n === me ? 'ring-2 ring-indigo-400' : ''}">${escH(n)}</span>`;
+      const chip = (n, cls) => `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cls} ${n === me ? 'ring-2 ring-indigo-400' : ''}">${escH(n)}${extraTag[n] ? `<span class="vx-extra-tag font-normal text-[10px] opacity-70"> · ${extraTag[n]}</span>` : ''}</span>`;
       const row = (label, names, head, cls) => `
         <div class="mb-2 last:mb-0">
           <p class="text-[11px] font-black ${head} mb-1">${label} ${names.length}명</p>
@@ -2935,7 +2944,7 @@
       const list = [...(sampleData.regularGuestsByDate[dateKey] || [])];
       if (list.some(g => g.name === name && g.status !== 'rejected')) return alert('이미 신청된 게스트예요.');
       const asMember = sampleData.members.find(m => m.name === name);
-      if (asMember && isVoter(asMember)) return alert('임원진 · 정회원 이름이에요. 직접 투표해 주세요.');   /* 준회원 · 명예회원 등은 게스트로 올릴 수 있어요 */
+      if (asMember && mayVote(asMember)) return alert(`${roleLabels[asMember.role]} 이름이에요. 직접 투표해 주세요.`);   /* 준회원 · 코치는 게스트로 올릴 수 있어요 */
       const admin = isAdminUser();
       list.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, by: currentUser.name, at: new Date().toISOString(),
@@ -3035,7 +3044,7 @@
     /* 게스트로 '몇 번째' 오는지: 그 날짜까지(그날 포함) 승인된 게스트 기록 수. 회원으로 가입 처리한 기록(joined)과 임원진·정회원 이름은 세지 않아요 */
     function guestVisitNo(name, dateKey) {
       const m = sampleData.members.find(x => x.name === name);
-      if (m && isVoter(m)) return 0;
+      if (m && mayVote(m)) return 0;
       let n = 0;
       Object.keys(sampleData.regularGuestsByDate || {}).forEach(d => { if (d <= dateKey && approvedGuests(d).some(g => g.name === name && !g.joined)) n++; });
       return n;
@@ -3064,7 +3073,7 @@
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">게스트 ${rows.length}명</span>
           </div>
           <p class="text-[11px] text-gray-400 mb-3">승인된 게스트 기준, 최근 1년. 게스트로 ${GUEST_JOIN_HINT}번째 오면 '가입 권유'로 표시돼요. 회원으로 가입한 사람은 <strong>수정 → 회원으로 가입함</strong>을 눌러 목록에서 빼 주세요.</p>
-          ${rows.length === 0 ? '<p class="text-xs text-gray-400 py-3 text-center">아직 게스트 기록이 없어요.</p>' : `<div class="space-y-1.5">${rows.map(h => { const asMem = sampleData.members.find(m => m.name === h.name); const voter = asMem && isVoter(asMem); const hint = !voter && h.visits + h.upcoming >= GUEST_JOIN_HINT; return `
+          ${rows.length === 0 ? '<p class="text-xs text-gray-400 py-3 text-center">아직 게스트 기록이 없어요.</p>' : `<div class="space-y-1.5">${rows.map(h => { const asMem = sampleData.members.find(m => m.name === h.name); const voter = asMem && mayVote(asMem); const hint = !voter && h.visits + h.upcoming >= GUEST_JOIN_HINT; return `
             <div data-guest-row="${escH(h.name)}" class="flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs ${hint ? 'bg-emerald-50 border border-emerald-200' : 'bg-gray-50'}">
               <span class="min-w-0">
                 <strong class="text-gray-900">${escH(h.name)}</strong>
@@ -3129,7 +3138,7 @@
       const memo = (document.getElementById('vxGeMemo').value || '').trim().slice(0, 50);
       if (!name) return alert('이름을 입력해 주세요.');
       const asMember = sampleData.members.find(m => m.name === name);
-      if (asMember && isVoter(asMember)) return alert(`'${name}'은(는) 임원진 · 정회원 이름이에요. 회원으로 가입했다면 '회원으로 가입함'을 눌러 주세요.`);
+      if (asMember && mayVote(asMember)) return alert(`'${name}'은(는) ${roleLabels[asMember.role]} 이름이에요. 회원으로 가입했다면 '회원으로 가입함'을 눌러 주세요.`);
       closeGuestEdit();
       const n = await rewriteGuests((d, list) => list.some(g => sameGuest(g, oldName))
         ? list.map(g => sameGuest(g, oldName) ? (() => { const x = { ...g, name }; if (memo) x.memo = memo; else delete x.memo; return x; })() : g) : null);
@@ -3220,7 +3229,7 @@
 
     window.updateHomeAttendance = async (dateKey, status) => {
       if(!currentUser) return window.openLoginModal();
-      if (!isVoter(currentUser)) return alert('정기운동 투표는 임원진 · 정회원만 할 수 있어요.');
+      if (!mayVote(currentUser)) return alert('정기운동 투표는 임원진 · 정회원 · 쉼회원 · 명예회원만 할 수 있어요.');
       const votesObj = sampleData.regularVotesByDate[dateKey] || {};
       votesObj[currentUser.name] = status;
       sampleData.regularVotesByDate[dateKey] = votesObj;
@@ -3303,7 +3312,7 @@
           const isReg = t === 'regular';
           const votes = sampleData.regularVotesByDate[e.date] || {};
           const my = currentUser ? votes[currentUser.name] : null;
-          const canVote = isReg && !isEventPast(e) && isVoter(currentUser);
+          const canVote = isReg && !isEventPast(e) && mayVote(currentUser);
           return `<div class="v2-plate" style="padding:14px;border-radius:12px">
             <div class="flex items-center gap-2"><span class="v2-tag" style="background:${CAL_COLORS[t][0]};color:${CAL_COLORS[t][1]};${t === 'friendly' ? 'box-shadow:inset 0 0 0 1px #52525b' : ''}">${name}</span>${e.time ? `<span class="v2-num" style="font-size:20px;color:#FFB61E">${escH(e.time)}</span>` : ''}
               <button onclick="window.openEventDetail('${vxJ(e.id)}')" class="v2-btn is-sm ml-auto">자세히</button></div>
@@ -4234,7 +4243,7 @@
       }
 
       const curVotes = sampleData.regularVotesByDate[selectedAdminDate] || {};
-      const voteMembers = sortedMembers.filter(isVoter);   /* 임원진 · 정회원만 */
+      const voteMembers = sortedMembers.filter(mayVote);   /* 투표할 수 있는 회원 (쉼회원 · 명예회원 포함) */
       const pagedVoteMembers = paginate(voteMembers, 5, pageState.adminRegularVotes);
       const reactionLogHTML = renderAdminReactionLogHTML();
       const todayEndCardHTML = renderTodayWorkoutAdminCardHTML();
@@ -4466,12 +4475,12 @@
             </div>
 
             <div class="space-y-2">
-              ${voteMembers.length === 0 ? '<p class="text-xs text-gray-400 py-5 text-center">투표 대상(임원진 · 정회원)이 없습니다.</p>' : ''}
+              ${voteMembers.length === 0 ? '<p class="text-xs text-gray-400 py-5 text-center">투표할 수 있는 회원이 없습니다.</p>' : ''}
               ${pagedVoteMembers.map(m => {
                 const status = curVotes[m.name] || '미정';
                 return `
                   <div class="flex justify-between items-center p-2 bg-gray-50 rounded-xl text-xs">
-                    <span class="font-bold text-gray-800">${escH(m.name)}</span>
+                    <span class="font-bold text-gray-800">${escH(m.name)}${isExtraVoter(m) ? `<span class="font-normal text-[10px] text-gray-400"> · ${escH(roleLabels[m.role])} (집계 제외)</span>` : ''}</span>
                     <div class="flex gap-1.5">
                       <button onclick="window.updateAdminMemberAttendance('${vxJ(m.name)}', '참가')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '참가' ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-600'}">참가</button>
                       <button onclick="window.updateAdminMemberAttendance('${vxJ(m.name)}', '불참')" class="px-3 py-2 rounded-lg text-xs font-bold ${status === '불참' ? 'bg-rose-600 text-white' : 'bg-white border text-gray-600'}">불참</button>
@@ -4581,7 +4590,7 @@
       refresh: refreshCurrentTab,
       esc: escH, badges: getMemberBadges, rank: getAttendanceRanking, past: getPastRegularEventsAsc,
       eligible: isEligibleEvent, reactions: () => reactionsByDate,
-      bumpMembers, roleLabels, loadMemberPw,
+      bumpMembers, roleLabels, loadMemberPw, isVoter, mayVote,
       pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
