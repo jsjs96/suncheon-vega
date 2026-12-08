@@ -115,7 +115,7 @@ function lnMatch(name, q) {
   if (i < 0 && lnIsCho(q)) i = lnCho(name).indexOf(q);
   return i < 0 ? null : [i, i + q.length];
 }
-/* [추가] 배번: 회원 명단의 number (운영진이 회원 수정에서 입력) */
+/* [추가] 배번: 회원 명단의 number (임원진이 회원 수정에서 입력) */
 const lnNo = (name) => { const m = sampleData.members.find(x => x.name === name); return m && m.number !== undefined && m.number !== null && String(m.number).trim() !== '' ? String(m.number).trim() : ''; };
 const lnNoTag = (name) => { const n = lnNo(name); return n ? `<b class="no">${lnEsc(n)}</b>` : ''; };
 /* [추가] 서브 순서: 코트에 있는 선수만, 순서대로 */
@@ -656,7 +656,7 @@ window.removeLineupGuest = (name) => {
 
 /* ---------- 열기 / 저장 / 삭제 ---------- */
 window.openLineupEditor = (eventId) => {
-  if (!canEditLineup()) return alert('엔트리 작성은 코치와 운영진만 가능합니다.');
+  if (!canEditLineup()) return alert('엔트리 작성은 코치와 임원진만 가능합니다.');
   const evt = sampleData.events.find(e => String(e.id) === String(eventId));
   if (!evt) return;
   window.closeEventDetailModal();
@@ -686,7 +686,7 @@ window.openLineupEditor = (eventId) => {
 };
 
 window.saveLineup = async (status) => {
-  if (!canEditLineup()) return alert('엔트리 작성은 코치와 운영진만 가능합니다.');
+  if (!canEditLineup()) return alert('엔트리 작성은 코치와 임원진만 가능합니다.');
   syncLineupInputs();
   const L = lineupDraft;
   if (!L) return;
@@ -1066,7 +1066,7 @@ function renderCoach(app) {
         <div><span class="v2-num ${unreplied.length ? 'is-amber' : ''}">${unreplied.length}<small>건</small></span><p>코멘트 대기</p></div>
         <div><span class="v2-num">${sm.length}<small>건</small></span><p>이번 달 공유 일지</p></div>
         <div><span class="v2-num">${sm.length ? Math.round(bad / sm.length * 100) : 0}<small>%</small></span><p>힘들었다 응답</p></div>
-      </div>` : '<p class="text-xs mt-2 mb-0" style="color:#a1a1aa">운영진은 엔트리와 훈련 계획을 볼 수 있어요</p>'}
+      </div>` : '<p class="text-xs mt-2 mb-0" style="color:#a1a1aa">임원진은 엔트리와 훈련 계획을 볼 수 있어요</p>'}
     </section>
     <section class="v2-card" aria-label="엔트리">
       <div class="v2-head" style="margin-bottom:4px"><h3 class="v2-h"><span>📋</span> 엔트리</h3></div>
@@ -1247,7 +1247,7 @@ window.switchTab = (tab, cat) => { _switch(tab, cat); if (tab === 'coach') rende
 const _detail = window.openEventDetail;
 window.openEventDetail = (id) => { _detail(id); window.injectLineupButtons(sampleData.events.find(e => String(e.id) === String(id))); };
 
-/* [읽기 절약] 엔트리: 운영진·코치는 1년치(지난 엔트리 불러오기용), 그 외는 최근 1주 + 앞으로만 */
+/* [읽기 절약] 엔트리: 임원진·코치는 1년치(지난 엔트리 불러오기용), 그 외는 최근 1주 + 앞으로만 */
 let luUnsub = null, luKey = null;
 function bindLineups() {
   const u = U(), staff = !!(u && (u.role === 'admin' || u.role === 'coach')), key = staff ? 'staff' : 'member';

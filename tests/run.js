@@ -48,7 +48,7 @@ const errors = [];
       }
       return route.abort();   /* 글꼴 등 바깥 주소는 막음 (시험에는 필요 없음) */
     });
-    const data = seed(); Object.assign(data.polls, opts.polls || {}); Object.assign(data.members, opts.members || {});
+    const data = seed(); Object.assign(data.polls, opts.polls || {}); Object.assign(data.members, opts.members || {}); Object.assign(data.regularVotes, opts.votes || {});
     await ctx.addInitScript(([data, user, dark]) => {
       window.__FAKE = JSON.parse(data);
       localStorage.setItem('vxDark', dark ? '1' : '0');
@@ -273,6 +273,62 @@ const errors = [];
   const clicked = await x.evaluate(() => { const b = [...document.querySelectorAll('button[onclick*="openEditMemberModal"]')].find(b => b.getAttribute('onclick').includes('악당')); if (b) b.click(); return !!b; });
   ok(clicked && (await x.inputValue('#editMemberName')) === EVIL, '따옴표 들어간 이름도 정보 수정 창에 그대로 열림');
   ok(await x.evaluate(() => window.__pwned === undefined), '이상한 이름이 코드로 실행되지 않음');
+
+  /* ---------- 회원 구분 · 정기운동 투표 대상 · 게스트 ---------- */
+  const more = {
+    '준회원A': { name: '준회원A', role: 'associate', password: '1', joinDate: '2025-01-01' },
+    '명예B': { name: '명예B', role: 'honorary', password: '1', joinDate: '2025-01-01' }
+  };
+  const gv = (id, name) => ({ id, name, by: '김민수', status: 'approved' });
+  const votes = {
+    [ds(-30)]: { votes: { '준회원A': '참가', '코치님': '참가' }, guests: [gv('g1', '손님갑'), gv('h1', '손님을')] },
+    [ds(-20)]: { votes: {}, guests: [gv('g2', '손님갑')] },
+    [ds(2)]: { votes: { '명예B': '참가' }, guests: [gv('g3', '손님갑')] }
+  };
+  const r1 = await open({ name: '최지상', role: 'admin' }, { members: more, votes, vp: { width: 1366, height: 900 } });
+  const names = await r1.locator('[data-pc="names"]').textContent();
+  ok(names.includes('김민수') && !['준회원A', '명예B', '코치님', '한지민'].some(n => names.includes(n)), '투표 명단에는 임원진 · 정회원만 보임');
+  const stat = await r1.locator('[data-pc="vote"] .vx-stat-n').allTextContents();
+  ok(stat[0] === '0' && stat[3] === '4', `투표 숫자도 임원진 · 정회원만 셈 (참가 ${stat[0]}, 미정 ${stat[3]})`);
+  const rk = await r1.evaluate(() => window.__vega.rank().rows.map(r => r.name));
+  ok(rk.length === 4 && !rk.includes('준회원A') && !rk.includes('명예B'), '출석률 순위도 임원진 · 정회원만');
+  await shot(r1, 'roles-vote-card');
+  ok(await r1.locator('[data-pc="vote"] .vx-join-hint:has-text("3회째")').count() >= 1, '게스트 3번째 참가에 가입 권유 표시');
+  ok((await r1.locator('[data-pc="vote"]').textContent()).includes('손님갑') && await r1.locator('.vx-join-hint:has-text("손님을")').count() === 0, '1번 온 게스트는 표시 없음');
+  const opts = await r1.evaluate(() => [...document.querySelectorAll('#addMemberRole option')].map(o => o.textContent.trim()));
+  ok(JSON.stringify(opts) === JSON.stringify(['임원진', '정회원', '준회원', '쉼회원', '명예회원', '코치']) && await r1.inputValue('#addMemberRole') === 'member', '회원 구분 6가지, 새 회원 기본은 정회원');
+  await r1.evaluate(() => window.switchTab('admin')); await r1.waitForTimeout(400);
+  await r1.evaluate(() => window.vxAdmGo('more')); await r1.waitForTimeout(300);
+  ok(await r1.evaluate(() => { const b = [...document.querySelectorAll('button[onclick*="updateAdminMemberAttendance"]')].map(x => x.getAttribute('onclick')); return b.some(x => x.includes('김민수')) && !b.some(x => /준회원A|명예B|코치님|한지민/.test(x)); }), '참가 명단 수정에도 임원진 · 정회원만');
+  await r1.evaluate(() => window.vxAdmGo('more', '게스트 참가 기록')); await r1.waitForTimeout(400);
+  ok(await r1.locator('[data-guest-row="손님갑"]').isVisible(), '관리자 더보기에서 게스트 기록 카드가 열림'); await shot(r1, 'guest-history');
+  ok(await r1.locator('[data-guest-row="손님갑"] .vx-join-hint').count() === 1, '게스트 기록에도 가입 권유');
+  await r1.evaluate(() => window.openGuestEdit('손님갑')); await r1.waitForTimeout(100);
+  await shot(r1, 'guest-edit');
+  await r1.fill('#vxGeName', '손님갑순'); await r1.fill('#vxGeMemo', '직장 동료');
+  await r1.click('#vxGuestEdit >> text=저장'); await r1.waitForTimeout(400);
+  const gname = (d) => r1.evaluate((d) => (window.__FAKE.regularVotes[d].guests || []).map(g => g.name + (g.joined ? '*' : '') + (g.memo ? '+' : '')).join(','), d);
+  ok(await gname(ds(-30)) === '손님갑순+,손님을' && await gname(ds(-20)) === '손님갑순+' && await gname(ds(2)) === '손님갑순+', '임원진이 게스트 이름 · 메모를 모든 날짜에서 고침');
+  await r1.evaluate(() => window.openGuestEdit('손님갑순')); await r1.waitForTimeout(100);
+  await r1.click('#vxGuestEdit >> text=회원으로 가입함'); await r1.waitForTimeout(150);
+  await r1.click('.vxd .is-ok'); await r1.waitForTimeout(400);
+  ok(await gname(ds(-30)) === '손님갑순*+,손님을' && await gname(ds(2)) === '', '회원으로 가입함: 지난 기록은 표시만, 앞으로 잡힌 신청은 지움');
+  ok(await r1.locator('[data-guest-row="손님갑순"]').count() === 0, '가입한 사람은 게스트 기록에서 빠짐');
+  await r1.evaluate(() => window.openGuestEdit('손님을')); await r1.waitForTimeout(100);
+  await r1.click('#vxGuestEdit >> text=기록 삭제'); await r1.waitForTimeout(150);
+  await r1.click('.vxd .is-ok'); await r1.waitForTimeout(400);
+  ok(await gname(ds(-30)) === '손님갑순*+', '게스트 기록 삭제');
+
+  const as = await open({ name: '준회원A', role: 'associate' }, { members: more, votes });
+  ok(await as.locator('[data-pc="vote"] .vx-vote-btn').count() === 0 && (await as.locator('[data-pc="vote"]').textContent()).includes('임원진 · 정회원만'), '준회원에게는 투표 버튼 대신 안내');
+  await as.locator('[data-pc="vote"]').scrollIntoViewIfNeeded(); await shot(as, 'associate-home');
+  ok((await as.locator('[data-pc="att"]').textContent()).includes('집계해요'), '준회원은 출석률 대신 안내');
+  await as.evaluate(() => window.updateHomeAttendance(Object.keys(window.__FAKE.regularVotes).sort().pop(), '참가')); await as.waitForTimeout(200);
+  await as.click('.vxd .is-ok'); await as.waitForTimeout(100);
+  ok(await as.evaluate(() => !Object.values(window.__FAKE.regularVotes).some(v => v.votes && v.votes['준회원A'] && v.votes['준회원A'] !== '참가' ) && window.__FAKE.regularVotes[Object.keys(window.__FAKE.regularVotes).sort().pop()].votes['준회원A'] === undefined), '준회원은 투표를 저장할 수 없음');
+  await as.evaluate(() => window.switchTab('myinfo')); await as.waitForTimeout(300);
+  ok((await as.locator('.v2-plate .v2-tag').first().textContent()).trim() === '준회원', '나의 정보에 회원 구분 표시');
+  await shot(as, 'associate-myinfo');
 
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();

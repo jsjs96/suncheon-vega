@@ -1,10 +1,10 @@
-/* VEGA 관리자 페이지 모듈 (운영진만 받아요)
-   vega-more.js 에서 나눠 온 코드: 운영진 탭 카드 접기 + 관리자 페이지(한눈에 · 정기운동 · 회원 · 일정 · 더보기).
-   운영진으로 로그인했을 때만 vega-more.js 가 이 파일을 불러와요.
+/* VEGA 관리자 페이지 모듈 (임원진만 받아요)
+   vega-more.js 에서 나눠 온 코드: 임원진 탭 카드 접기 + 관리자 페이지(한눈에 · 정기운동 · 회원 · 일정 · 더보기).
+   임원진으로 로그인했을 때만 vega-more.js 가 이 파일을 불러와요.
    index.html 에서 옮겨 온 코드: 회원 명단 엑셀, 회원·일정 추가/수정/삭제, 건의사항 삭제. */
 import { collection, doc, setDoc, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 const V = window.__vega;
-/* ---------- 운영진 탭 접기 ---------- */
+/* ---------- 임원진 탭 접기 ---------- */
 let vxAdminOpen = {};
 try { vxAdminOpen = JSON.parse(localStorage.getItem('vxAdminOpen2') || '{}'); } catch (e) {}
 const vxDefaultOpen = (key) => !(window.vxAdmSecOf && vxAdmSecOf(key) === 'more') && !/동호회 회원 명단 관리/.test(key);
@@ -79,7 +79,7 @@ function vxEnhanceAdmin(app) {
    [관리자 페이지] 아래 메뉴 '관리자'를 누르면 앱 안에서 관리자 페이지로 전환
    - 모바일: 위쪽 '← 앱으로' + 아래쪽 관리자 메뉴(한눈에 · 정기운동 · 회원 · 일정 · 더보기)
    - PC(1024px 이상): 왼쪽 검은 메뉴 + 넓은 작업 화면
-   - 기존 운영진 카드는 그대로 쓰고, 메뉴에 맞는 카드만 보여 줌
+   - 기존 임원진 카드는 그대로 쓰고, 메뉴에 맞는 카드만 보여 줌
    ===================================================================== */
 const VX_ADM_SECS = [
   { id: 'home', name: '한눈에', pc: '한눈에 보기', ico: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.8V20h13V9.8"/>', cards: ['게스트 승인 요청'] },
@@ -170,7 +170,7 @@ window.addEventListener('resize', () => { if (vxAdmIsOn()) vxAdmChrome(); });
 /* ---------- 데이터 도우미 ---------- */
 const VX_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const vxCho = (str) => [...String(str)].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return (c >= 0 && c <= 11171) ? VX_CHO[Math.floor(c / 588)] : ch; }).join('');
-const vxRoleName = { admin: '운영진', member: '회원', rest: '쉼', coach: '코치' };
+const vxRoleName = { admin: '임원진', member: '정회원', associate: '준회원', rest: '쉼', honorary: '명예', coach: '코치' };
 function vxAdmMembers() {
   const V = window.__vega, sd = V.sampleData;
   const st = sd.appStatus || {}, po = sd.pushOn || {};
@@ -191,7 +191,8 @@ const vxAdmFilters = [
   ['push', '알림 꺼짐', r => r.target && !r.push],
   ['inst', '앱 미설치', r => r.role !== 'rest' && r.inst !== 'app'],
   ['away', '2주 미접속', r => r.role !== 'rest' && (r.days === null || r.days > 14)],
-  ['rest', '쉼', r => r.role === 'rest']
+  ['rest', '쉼', r => r.role === 'rest'],
+  ['nonvote', '투표 제외', r => !r.target]   /* 준회원 · 쉼회원 · 명예회원 · 코치 */
 ];
 const vxAgo = (d) => d === null ? '기록 없음' : d <= 0 ? '오늘' : d === 1 ? '어제' : d + '일 전';
 function vxNextReg() {
@@ -371,14 +372,14 @@ function vxAdmLayout(root, cards) {
 
 
 /* =====================================================================
-   index.html 에서 옮겨 온 운영진 기능 (회원 · 일정 · 엑셀 · 건의사항)
+   index.html 에서 옮겨 온 임원진 기능 (회원 · 일정 · 엑셀 · 건의사항)
    ===================================================================== */
 {
   const { db, sampleData, showToast, getTodayString, sortMembers, bumpMembers, roleLabels } = V;
   const escH = V.esc;
     /* ==================== [추가] 회원 명단 엑셀로 받기 · 올리기 ==================== */
     const XL_COLS = ['이름', '역할', '배번', '가입일', '비밀번호'];
-    const XL_ROLE_IN = { '운영진': 'admin', 'admin': 'admin', '일반회원': 'member', '회원': 'member', '일반': 'member', 'member': 'member', '쉼회원': 'rest', '휴식': 'rest', '쉼': 'rest', 'rest': 'rest', '코치': 'coach', 'coach': 'coach' };
+    const XL_ROLE_IN = { '임원진': 'admin', '임원': 'admin', '운영진': 'admin', 'admin': 'admin', '정회원': 'member', '일반회원': 'member', '회원': 'member', '일반': 'member', 'member': 'member', '준회원': 'associate', 'associate': 'associate', '쉼회원': 'rest', '휴식': 'rest', '쉼': 'rest', 'rest': 'rest', '명예회원': 'honorary', '명예': 'honorary', 'honorary': 'honorary', '코치': 'coach', 'coach': 'coach' };
     let xlPending = null;
     const xlLib = () => import(`./vega-xlsx.js?v=${window.VEGA_V}`);
     function xlDate(v) {
@@ -397,7 +398,7 @@ function vxAdmLayout(root, cards) {
       if (!V.user() || V.user().role !== 'admin') return;
       try {
         const [{ writeXlsx }, pw] = await Promise.all([xlLib(), V.loadMemberPw()]);   /* 비밀번호는 휴대폰에 저장하지 않아서 이때 받아 와요 */
-        const rows = [XL_COLS, ...sortMembers(sampleData.members).map(m => [m.name, roleLabels[m.role] || '일반회원', m.number != null ? String(m.number) : '', m.joinDate || '', pw[m.id] || '0000'])];
+        const rows = [XL_COLS, ...sortMembers(sampleData.members).map(m => [m.name, roleLabels[m.role] || '정회원', m.number != null ? String(m.number) : '', m.joinDate || '', pw[m.id] || '0000'])];
         const blob = writeXlsx(rows, { sheet: '회원명단', widths: [14, 10, 8, 14, 10] });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -440,7 +441,7 @@ function vxAdmLayout(root, cards) {
         const ex = sampleData.members.find(m => m.name === name);
         const roleTxt = ci.role >= 0 ? xlText(r[ci.role]) : '';
         const role = roleTxt ? XL_ROLE_IN[roleTxt] : (ex ? ex.role : 'member');
-        if (!role) { errors.push(`${line}줄 ${name}: 역할 "${roleTxt}"을 모르겠어요 (운영진 · 일반회원 · 쉼회원 · 코치)`); return; }
+        if (!role) { errors.push(`${line}줄 ${name}: 역할 "${roleTxt}"을 모르겠어요 (임원진 · 정회원 · 준회원 · 쉼회원 · 명예회원 · 코치)`); return; }
         const number = ci.number >= 0 ? xlText(r[ci.number]) : (ex && ex.number != null ? String(ex.number) : '');
         const join = ci.join >= 0 ? xlDate(r[ci.join]) : (ex ? ex.joinDate || '' : '');
         if (join === null) { errors.push(`${line}줄 ${name}: 가입일 "${xlText(r[ci.join])}"을 알아볼 수 없어요 (예: 2026-08-09)`); return; }
@@ -538,10 +539,10 @@ function vxAdmLayout(root, cards) {
       window.closeEditMemberModal();
     };
 
-    /* [수정] 회원 비밀번호 초기화 (운영진 전용) - 초기 비밀번호 0000으로 되돌림.
+    /* [수정] 회원 비밀번호 초기화 (임원진 전용) - 초기 비밀번호 0000으로 되돌림.
        초기화된 회원은 다음 로그인 시 비밀번호 변경 창이 강제로 표시됩니다. */
     window.handleResetPassword = async (name) => {
-      if (!V.user() || V.user().role !== 'admin') return alert('비밀번호 초기화는 운영진만 가능합니다.');
+      if (!V.user() || V.user().role !== 'admin') return alert('비밀번호 초기화는 임원진만 가능합니다.');
       if (!await vxConfirm(`'${name}' 회원의 비밀번호를 초기값(0000)으로 초기화하시겠습니까?`)) return;
 
       const member = sampleData.members.find(m => m.name === name);
@@ -567,7 +568,7 @@ function vxAdmLayout(root, cards) {
 
     /* 1. 일정 추가 및 수정 모달 열기 구현 */
     window.openAddEventModal = () => {
-      if (!V.user() || V.user().role !== 'admin') return alert('일정 등록은 운영진만 가능합니다.');
+      if (!V.user() || V.user().role !== 'admin') return alert('일정 등록은 임원진만 가능합니다.');
       document.getElementById('editEventId').value = '';
       document.getElementById('eventModalTitle').innerText = '📅 새 일정 추가';
       document.getElementById('newEventTitle').value = '';
@@ -581,7 +582,7 @@ function vxAdmLayout(root, cards) {
     };
 
     window.openEditEventModal = (eventId) => {
-      if (!V.user() || V.user().role !== 'admin') return alert('일정 수정은 운영진만 가능합니다.');
+      if (!V.user() || V.user().role !== 'admin') return alert('일정 수정은 임원진만 가능합니다.');
       const evt = sampleData.events.find(e => String(e.id) === String(eventId));
       if(!evt) return;
 
@@ -601,7 +602,7 @@ function vxAdmLayout(root, cards) {
 
     window.handleCreateEvent = async (e) => {
       e.preventDefault();
-      if (!V.user() || V.user().role !== 'admin') return alert('일정 저장은 운영진만 가능합니다.');
+      if (!V.user() || V.user().role !== 'admin') return alert('일정 저장은 임원진만 가능합니다.');
 
       const editId = document.getElementById('editEventId').value;
       const title = document.getElementById('newEventTitle').value.trim();
