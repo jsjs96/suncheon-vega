@@ -182,15 +182,16 @@ function vxAdmMembers() {
     const seen = s ? ms(s.lastSeen) : 0;
     const days = seen ? Math.floor((Date.now() - seen) / 864e5) : null;
     const target = m.role === 'admin' || m.role === 'member';
+    const dim = m.role === 'rest' || m.role === 'associate';   /* 쉼회원 · 준회원: 흐릿하게, 앱 설치 집계 제외 */
     return { m, name: m.name, role: m.role, no: (m.number !== undefined && m.number !== null && m.number !== '') ? String(m.number) : '',
-      inst, push: !!po[m.name], target, days, rate: rank[m.name] };
+      inst, push: !!po[m.name], target, dim, days, rate: rank[m.name] };
   });
 }
 const vxAdmFilters = [
   ['all', '전체', () => true],
   ['push', '알림 꺼짐', r => r.target && !r.push],
-  ['inst', '앱 미설치', r => r.role !== 'rest' && r.inst !== 'app'],
-  ['away', '2주 미접속', r => r.role !== 'rest' && (r.days === null || r.days > 14)],
+  ['inst', '앱 미설치', r => !r.dim && r.inst !== 'app'],
+  ['away', '2주 미접속', r => !r.dim && (r.days === null || r.days > 14)],
   ['rest', '쉼', r => r.role === 'rest'],
   ['nonvote', '투표 제외', r => !r.target]   /* 준회원 · 쉼회원 · 명예회원 · 코치 */
 ];
@@ -211,7 +212,7 @@ const vxDay = (d) => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth
 /* ---------- 한눈에 ---------- */
 function vxAdmDashHTML() {
   const V = window.__vega, rows = vxAdmMembers(), nx = vxNextReg(), pend = V.pendingGuests ? V.pendingGuests() : 0;
-  const targets = rows.filter(r => r.target), pushOn = targets.filter(r => r.push).length, active = rows.filter(r => r.role !== 'rest');
+  const targets = rows.filter(r => r.target), pushOn = targets.filter(r => r.push).length, active = rows.filter(r => !r.dim);
   const appN = active.filter(r => r.inst === 'app').length;
   const pushLoaded = !!V.sampleData.pushOn;
   const todos = [];
@@ -244,7 +245,7 @@ function vxAdmDashHTML() {
     <div class="vx-adm-grid">
       <div class="vx-adm-col">
         <section class="v2-card vx-adm-todos" aria-label="지금 할 일">${vxAdmPC() ? '<h2 class="vx-adm-h" style="padding:14px 14px 4px">지금 할 일</h2>' : ''}${todoHTML}</section>
-        ${vxAdmPC() ? `<section class="v2-card" aria-label="회원 미리보기" style="padding:0;overflow:hidden"><div class="flex justify-between items-center" style="padding:14px 16px 6px"><h2 class="vx-adm-h">회원 <span class="vx-adm-ts">${rows.length}명</span></h2><button type="button" class="v2-btn is-sm" onclick="vxAdmGo('members')">전체 보기</button></div>${vxAdmTable(rows.filter(r => r.role !== 'rest').sort((a, b) => (a.push - b.push) || (a.inst === 'app') - (b.inst === 'app')).slice(0, 8), true)}</section>` : ''}
+        ${vxAdmPC() ? `<section class="v2-card" aria-label="회원 미리보기" style="padding:0;overflow:hidden"><div class="flex justify-between items-center" style="padding:14px 16px 6px"><h2 class="vx-adm-h">회원 <span class="vx-adm-ts">${rows.length}명</span></h2><button type="button" class="v2-btn is-sm" onclick="vxAdmGo('members')">전체 보기</button></div>${vxAdmTable(rows.filter(r => !r.dim).sort((a, b) => (a.push - b.push) || (a.inst === 'app') - (b.inst === 'app')).slice(0, 8), true)}</section>` : ''}
       </div>
       <div class="vx-adm-col">
         ${nextHTML}
@@ -266,7 +267,7 @@ window.vxAdmCopyPush = async () => {
 function vxAdmPills(r) {
   const p = [];
   if (r.target) p.push(r.push ? '<span class="vx-pill is-ok">알림</span>' : '<span class="vx-pill is-bad">알림 꺼짐</span>');
-  if (r.role !== 'rest') p.push(r.inst === 'app' ? '<span class="vx-pill is-ok">앱</span>' : r.inst === 'web' ? '<span class="vx-pill is-bad">브라우저</span>' : '<span class="vx-pill is-mute">기록 없음</span>');
+  if (!r.dim) p.push(r.inst === 'app' ? '<span class="vx-pill is-ok">앱</span>' : r.inst === 'web' ? '<span class="vx-pill is-bad">브라우저</span>' : '<span class="vx-pill is-mute">기록 없음</span>');
   else p.push(`<span class="vx-pill is-mute">${vxAgo(r.days)}</span>`);
   return p.join('');
 }
@@ -281,9 +282,9 @@ function vxAdmActs(r) {
 function vxAdmTable(rows, compact) {
   const V = window.__vega;
   return `<div class="vx-adm-tw"><table class="vx-adm-table"><thead><tr><th>배번</th><th>이름</th><th>역할</th><th>앱</th><th>투표 알림</th><th>출석률</th><th>마지막 접속</th>${compact ? '' : '<th><span class="sr-only">관리</span></th>'}</tr></thead><tbody>
-    ${rows.map(r => `<tr class="${(r.target && !r.push) || (r.role !== 'rest' && r.inst !== 'app') ? 'is-warn' : ''} ${r.role === 'rest' ? 'is-rest' : ''}">
+    ${rows.map(r => `<tr class="${(r.target && !r.push) || (!r.dim && r.inst !== 'app') ? 'is-warn' : ''} ${r.dim ? 'is-rest' : ''}">
       <td>${r.no ? V.esc(r.no) : '-'}</td><td><b>${V.esc(r.name)}</b></td><td><span class="vx-pill is-mute">${vxRoleName[r.role] || r.role}</span></td>
-      <td>${r.role === 'rest' ? '-' : r.inst === 'app' ? '<span class="vx-ok">설치 앱</span>' : r.inst === 'web' ? '<span class="vx-bad">브라우저만</span>' : '<span class="vx-mute">기록 없음</span>'}</td>
+      <td>${r.dim ? '-' : r.inst === 'app' ? '<span class="vx-ok">설치 앱</span>' : r.inst === 'web' ? '<span class="vx-bad">브라우저만</span>' : '<span class="vx-mute">기록 없음</span>'}</td>
       <td>${!r.target ? '<span class="vx-mute">대상 아님</span>' : r.push ? '<span class="vx-ok">켬</span>' : '<span class="vx-bad">꺼짐</span>'}</td>
       <td>${r.rate === undefined ? '-' : Math.round(r.rate) + '%'}</td><td>${vxAgo(r.days)}</td>
       ${compact ? '' : `<td class="vx-adm-tact">${vxAdmActs(r)}</td>`}</tr>`).join('') || `<tr><td colspan="8" class="vx-adm-empty">해당하는 회원이 없어요.</td></tr>`}
@@ -300,7 +301,7 @@ function vxAdmListHTML() {
   if (vxAdmPC()) return `<div class="vx-adm-chips" data-noswipe>${chips}</div><section class="v2-card" style="padding:0;overflow:hidden">${vxAdmTable(rows)}</section>`;
   const list = rows.map(r => {
     const open = vxAdmOpenRow === r.name;
-    return `<div class="vx-adm-mrow ${open ? 'is-open' : ''} ${r.role === 'rest' ? 'is-rest' : ''}">
+    return `<div class="vx-adm-mrow ${open ? 'is-open' : ''} ${r.dim ? 'is-rest' : ''}">
       <button type="button" class="vx-adm-mbtn" aria-expanded="${open}" onclick="vxAdmRow('${vxJ(r.name)}')"><span class="vx-adm-no ${r.no ? '' : 'is-none'}">${r.no ? V.esc(r.no) : r.role === 'coach' ? 'C' : '-'}</span><span class="vx-adm-nm">${V.esc(r.name)}<small>${vxRoleName[r.role] || ''}</small></span><span class="vx-adm-pills">${vxAdmPills(r)}</span></button>
       ${open ? `<div class="vx-adm-detail"><dl><div><dt>출석률</dt><dd>${r.rate === undefined ? '-' : Math.round(r.rate) + '%'}</dd></div><div><dt>마지막 접속</dt><dd>${vxAgo(r.days)}</dd></div><div><dt>가입</dt><dd>${r.m.joinDate ? V.esc(r.m.joinDate.slice(2, 7).replace('-', '.')) : '-'}</dd></div></dl><div class="vx-adm-acts">${vxAdmActs(r)}</div></div>` : ''}
     </div>`;
