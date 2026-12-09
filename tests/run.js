@@ -342,6 +342,14 @@ const errors = [];
   ok(await rs.evaluate(() => !window.__vega.rank().rows.some(r => r.name === '한지민')) && (await rs.locator('[data-pc="att"]').textContent()).includes('집계해요'), '쉼회원은 출석률 · 순위 집계에 안 들어감');
   await shot(rs, 'rest-voted');
 
+  /* 준회원 · 쉼회원은 관리자 회원 목록에서 흐릿하게 */
+  const dm = await open({ name: '최지상', role: 'admin' }, { members: more, votes });
+  await dm.evaluate(() => window.switchTab('admin')); await dm.waitForTimeout(500);
+  await dm.evaluate(() => window.vxAdmGo('members')); await dm.waitForTimeout(300);
+  const dimTxt = await dm.locator('#vxAdmDash .is-rest').allTextContents();
+  ok(dimTxt.some(t => t.includes('준회원A')) && dimTxt.some(t => t.includes('한지민')) && !dimTxt.some(t => t.includes('명예B') || t.includes('김민수')), '준회원 · 쉼회원만 흐릿하게 표시');
+  await shot(dm, 'associate-dim');
+
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
   console.log(fails ? `\n❌ ${fails}개 실패` : '\n✅ 모두 통과');

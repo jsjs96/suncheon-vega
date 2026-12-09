@@ -1156,11 +1156,11 @@ function statusRows() {
   return sortMembers(sampleData.members).map((m) => {
     const s = st[m.name] || null;
     const inst = s && s.standaloneAt ? 'app' : s && s.browserAt ? 'web' : 'none';
-    const rest = m.role === 'rest';
+    const rest = m.role === 'rest' || m.role === 'associate';   /* 쉼회원 · 준회원: 흐릿하게, 집계 제외 */
     const stale = s && tsMs(s.lastSeen) && Date.now() - tsMs(s.lastSeen) > 14 * 86400000;
     const push = (sampleData.pushOn || {})[m.name] || 0;
     const coach = m.role === 'coach';
-    return { name: m.name, rest, coach, s, inst, stale, push, noPush: !rest && !coach && !push, problem: !rest && (inst !== 'app' || (!coach && !push)) };
+    return { name: m.name, tag: m.role === 'associate' ? '준' : '쉼', rest, coach, s, inst, stale, push, noPush: !rest && !coach && !push, problem: !rest && (inst !== 'app' || (!coach && !push)) };
   });
 }
 function statusCardHTML() {
@@ -1173,7 +1173,7 @@ function statusCardHTML() {
   const sorted = [...rows].sort((a, b) => (b.problem - a.problem) || a.name.localeCompare(b.name, 'ko'));
   return `<div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
     <h3 class="text-xs sm:text-sm font-black text-gray-900 mb-1 flex items-center gap-1.5"><span>📲</span> 앱 설치 현황</h3>
-    <p class="text-[11px] text-gray-400 mb-3 leading-relaxed">회원이 <strong>새 버전으로 앱을 한 번 열어야</strong> 기록돼요. 설치만 하고 열지 않은 경우는 알 수 없어요. (쉼회원은 집계 제외)</p>
+    <p class="text-[11px] text-gray-400 mb-3 leading-relaxed">회원이 <strong>새 버전으로 앱을 한 번 열어야</strong> 기록돼요. 설치만 하고 열지 않은 경우는 알 수 없어요. (쉼회원 · 준회원은 집계 제외)</p>
     <div class="grid grid-cols-3 gap-2 mb-3">
       <div class="bg-gray-50 rounded-xl p-2.5 text-center"><span class="text-[11px] text-gray-500 block">설치 앱</span><span class="text-base sm:text-lg font-black text-indigo-950">${appN}<small class="text-[11px] text-gray-400 font-bold"> / ${active.length}</small></span></div>
       <div class="bg-gray-50 rounded-xl p-2.5 text-center"><span class="text-[11px] text-gray-500 block">브라우저만</span><span class="text-base sm:text-lg font-black text-indigo-950">${webN}<small class="text-[11px] text-gray-400 font-bold"> / ${active.length}</small></span></div>
@@ -1181,11 +1181,11 @@ function statusCardHTML() {
     </div>
     <div class="space-y-1.5 max-h-96 overflow-y-auto">
       ${sorted.map((r) => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs ${r.problem ? 'bg-rose-50' : 'bg-gray-50'} ${r.rest ? 'opacity-50' : ''}">
-        <span class="font-bold text-gray-900 min-w-0 truncate">${lnEsc(r.name)}${r.rest ? ' <span class="text-[10px] text-gray-400">쉼</span>' : ''}</span>
+        <span class="font-bold text-gray-900 min-w-0 truncate">${lnEsc(r.name)}${r.rest ? ` <span class="text-[10px] text-gray-400">${r.tag}</span>` : ''}</span>
         <span class="flex items-center gap-2 shrink-0 text-[11px]">${instLabel[r.inst]}${pushLabel(r)}<span class="text-gray-400 w-14 text-right">${r.s ? agoText(r.s.lastSeen) : '-'}${r.stale ? ' ⚠️' : ''}</span></span>
       </div>`).join('')}
     </div>
-    <p class="text-[10px] text-gray-400 mt-2">기기 종류는 마지막 접속 기준이에요. ⚠️ 는 14일 넘게 접속하지 않은 회원이에요. 🔔 는 투표 알림을 켠 기기가 하나 이상 있는 회원이에요(코치·쉼회원은 대상 아님).</p>
+    <p class="text-[10px] text-gray-400 mt-2">기기 종류는 마지막 접속 기준이에요. ⚠️ 는 14일 넘게 접속하지 않은 회원이에요. 🔔 는 투표 알림을 켠 기기가 하나 이상 있는 회원이에요(코치 · 쉼회원 · 준회원은 대상 아님).</p>
     <button onclick="window.vxCopyStatusGuide()" class="w-full mt-3 bg-indigo-950 text-white text-xs font-bold py-2.5 rounded-xl">📋 안내가 필요한 분 문구 복사 (단톡방용)</button>
   </div>`;
 }
