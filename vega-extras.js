@@ -120,7 +120,10 @@ const lnNo = (name) => { const m = sampleData.members.find(x => x.name === name)
 const lnNoTag = (name) => { const n = lnNo(name); return n ? `<b class="no">${lnEsc(n)}</b>` : ''; };
 /* [추가] 가능한 포지션 · 수준 (코치 · 임원진만 불러오고 보여요): playerNotes/{이름} = { name, pos: { 세터: 5, ... }, memo } · 수준 1~5 (5가 가장 높음) */
 const POSITIONS = ['세터', '레프트', '라이트', '속공', '앞차', '백차', '센터백', '라이트백', '레프트백'];
-const LEVELS = { 5: '5', 4: '4', 3: '3', 2: '2', 1: '1' };   /* 1 처음 배우는 중 … 3 경기 가능 … 5 팀 주력 */
+const LEVELS = { 5: '5', 4: '4', 3: '3', 2: '2', 1: '1' };
+const LEVEL_TEXT = { 1: '배우는 중', 2: '연습에서 가능', 3: '경기 가능', 4: '잘함', 5: '팀 주력' };
+/* 수준 설명 띠: 1(연함) → 5(진함), 버튼 · 표시 색과 같음 */
+const levelBand = (mini) => `<div class="vpo-band ${mini ? 'is-mini' : ''}" role="list" aria-label="수준 설명">${[1, 2, 3, 4, 5].map(l => `<div role="listitem" class="l${l}"><b>${l}</b><span>${LEVEL_TEXT[l]}</span></div>`).join('')}</div>`;
 sampleData.playerNotes = sampleData.playerNotes || {};
 const posOf = (name) => { const p = ((sampleData.playerNotes || {})[name] || {}).pos || {}; return POSITIONS.filter(k => p[k] >= 1 && p[k] <= 5).map(k => [k, p[k]]).sort((a, b) => b[1] - a[1]); };
 const posTags = (name, only, max = 3) => {
@@ -1087,7 +1090,7 @@ window.vxPosEdit = (name) => {
     `<button type="button" role="radio" aria-checked="${(p[k] || 0) === v}" class="${(p[k] || 0) === v ? 'is-on l' + v : ''}" onclick="window.vxPosSet('${k}', ${v}, this)">${l}</button>`).join('')}</div></div>`;
   modal(`<div class="flex justify-between items-center mb-1"><h3 class="text-base font-black m-0">${lnNo(name) ? lnEsc(lnNo(name)) + "번 " : ""}${lnEsc(name)} · 가능한 포지션</h3><button onclick="window.vxClose()" class="text-gray-400 font-bold text-xl" aria-label="닫기">&times;</button></div>
     <p class="text-xs v2-mut mt-0 mb-1">여러 개 고를 수 있어요 · 코치와 임원진만 봐요</p>
-    <p class="vpo-scale">수준 <b>1</b> 배우는 중 · <b>2</b> 연습에서 가능 · <b>3</b> 경기 가능 · <b>4</b> 잘함 · <b>5</b> 팀 주력</p>
+    <div class="vpo-bandwrap">${levelBand()}</div>
     <div class="vpo-edit">${POSITIONS.map(row).join('')}</div>
     <label for="vpMemo" class="block text-xs font-bold mt-3 mb-1">메모 (선택)</label>
     <textarea id="vpMemo" rows="2" maxlength="300" placeholder="예: 왼손잡이, 무릎 부상 회복 중" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm">${lnEsc(n.memo || '')}</textarea>
@@ -1277,6 +1280,7 @@ function renderCoach(app) {
     body = card('선수 현황', '<span>📊</span> 선수 현황', `임원진 · 정회원만 집계 · 선발은 공개된 엔트리 기준`,
       rows.length ? `<div class="vc-mini" style="margin-bottom:10px"><div><b>${avg === null ? '-' : avg + '%'}</b><span>팀 평균 출석률</span></div><div><b>${total}</b><span>지난 정기운동</span></div><div><b class="${rated.filter(r => r.rate < 50).length ? 'is-amber' : ''}">${rated.filter(r => r.rate < 50).length}</b><span>출석 50% 미만</span></div></div>
         <div class="vpo-filter" data-noswipe role="group" aria-label="포지션으로 보기"><button type="button" class="${playerPos ? '' : 'is-on'}" aria-pressed="${!playerPos}" onclick="window.vxPlayerPos('')">전체</button>${POSITIONS.map(k => { const c = rows.filter(r => posOf(r.name).some(([x]) => x === k)).length; return `<button type="button" class="${playerPos === k ? 'is-on' : ''}" aria-pressed="${playerPos === k}" onclick="window.vxPlayerPos('${k}')">${k}${c ? ` <small>${c}</small>` : ''}</button>`; }).join('')}</div>
+        ${levelBand(true)}
         ${noPos && !playerPos ? `<p class="vpo-hint">이름을 누르면 가능한 포지션과 수준을 적을 수 있어요 · 아직 안 적은 사람 ${noPos}명</p>` : ''}
         ${playerPos ? `<p class="vpo-hint">${playerPos}를 할 수 있는 사람 ${rows.length}명 · 수준 높은 순</p>` : `<div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>`}
         <div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 · 왼쪽이 오래된 것</span></div>

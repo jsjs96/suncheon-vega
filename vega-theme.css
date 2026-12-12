@@ -1195,3 +1195,20 @@ html body .vpo-lv > button.is-on.l1 { background: #d4d4d8; color: #18181b; }
 .v2-lchip .vpo-tags { margin-left: 0; }
 #lineupRoster .vpo-filter { margin-top: 10px; }
 .vpo-memo { font-size: 11px; font-weight: 500; color: var(--vg-faint); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 수준 설명 띠 */
+.vpo-bandwrap { position: sticky; top: -16px; z-index: 2; margin: 0 -16px 8px; padding: 8px 16px; background: var(--vg-surface); border-bottom: 1px solid var(--vg-line); }
+.vpo-band { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 10px; overflow: hidden; }
+.vpo-band > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 7px 2px; text-align: center; min-height: 52px; }
+.vpo-band b { font-family: var(--vg-display); font-weight: 400; font-size: 18px; line-height: 1; }
+.vpo-band span { font-size: 10px; font-weight: 700; line-height: 1.2; word-break: keep-all; }
+.vpo-band .l1 { background: #e4e4e7; color: #3f3f46; }
+.vpo-band .l2 { background: #a1a1aa; color: #fff; }
+.vpo-band .l3 { background: #52525b; color: #fff; }
+.vpo-band .l4 { background: #27272a; color: #fff; }
+.vpo-band .l5 { background: #0A0A0A; color: #fff; }
+.vpo-band .l5 b { color: #FFB61E; }
+.vpo-band.is-mini { margin-bottom: 10px; border-radius: 8px; }
+.vpo-band.is-mini > div { min-height: 0; padding: 5px 2px; gap: 1px; }
+.vpo-band.is-mini b { font-size: 13px; }
+.vpo-band.is-mini span { font-size: 9.5px; white-space: nowrap; letter-spacing: -.3px; }
+html body .vpo-lv > button.is-on.l1 { background: #e4e4e7; color: #3f3f46; }
