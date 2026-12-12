@@ -350,6 +350,56 @@ const errors = [];
   ok(dimTxt.some(t => t.includes('준회원A')) && dimTxt.some(t => t.includes('한지민')) && !dimTxt.some(t => t.includes('명예B') || t.includes('김민수')), '준회원 · 쉼회원만 흐릿하게 표시');
   await shot(dm, 'associate-dim');
 
+  /* ---------- 코치 탭 (다시 짠 화면) ---------- */
+  const cv = { [ds(2)]: { votes: { '최지상': '참가', '김민수': '참가', '박준영': '불참' }, guests: [{ id: 'g1', name: '게스트철수', by: '최지상', at: 1, status: 'approved' }] } };
+  const co = await open({ name: '코치님', role: 'coach' }, { votes: cv });
+  await co.evaluate(() => window.switchTab('coach')); await co.waitForTimeout(400);
+  ok(await co.locator('.vc-seg [role=tab]').count() === 5, '코치는 작은 탭 5개 (일지 포함)');
+  ok((await co.locator('.vc-plate').textContent()).includes('다음 정기운동') && (await co.locator('[aria-label="참가 예정 명단"]').textContent()).includes('게스트철수'), '운동날: 다음 운동 요약 + 참가 명단(게스트 포함)');
+  await co.evaluate(() => window.vxCoachSub('plan')); await co.waitForTimeout(200);
+  await co.fill('#vxPlanInput', '리시브 집중\n6:6 게임'); await co.evaluate(() => window.vxPlanInput(document.getElementById('vxPlanInput')));
+  await co.evaluate(() => window.vxPlanSave()); await co.waitForTimeout(300);
+  ok(await co.evaluate((d) => (window.__FAKE.trainingPlans || {})[d] && window.__FAKE.trainingPlans[d].text === '리시브 집중\n6:6 게임', ds(2)), '훈련 계획이 운동 날짜로 저장됨');
+  await co.evaluate(() => { window.vxPlanLine(); window.vxPlanQuick('서브'); window.vxPlanQuick('10분'); });
+  ok((await co.inputValue('#vxPlanInput')).endsWith('\n1. 서브 10분') && await co.locator('#vxPlanDirty:not([hidden])').count() === 1, '훈련 계획: 순서 · 자주 쓰는 말 넣기 + 저장 안 됨 표시');
+  await co.evaluate(() => window.vxPlanSave()); await co.waitForTimeout(300);
+  await co.evaluate(() => window.vxCoachSub('players')); await co.waitForTimeout(200);
+  ok(await co.locator('.vc-ptable tbody tr').count() === 4, '선수 현황: 임원진 · 정회원만 (4명)');
+  await co.evaluate(() => window.vxCoachSub('journal')); await co.waitForTimeout(200);
+  ok(await co.locator('[aria-label="회원 일지"]').count() === 1, '코치는 회원 일지 탭');
+  await co.evaluate(() => window.switchTab('home')); await co.waitForTimeout(300);
+  ok((await co.locator('[data-plan-card]').textContent()).includes('리시브 집중'), '홈에 다음 운동 훈련 계획이 보임');
+  const ca = await open({ name: '최지상', role: 'admin' }, { votes: cv });
+  await ca.evaluate(() => window.switchTab('coach')); await ca.waitForTimeout(400);
+  ok(await ca.locator('.vc-seg [role=tab]').count() === 4 && await ca.evaluate(() => { window.vxCoachSub('journal'); return !document.querySelector('[aria-label="회원 일지"]'); }), '임원진은 일지 없이 4개');
+  await shot(co, 'coach-home-plan');
+
+  /* 가능한 포지션 · 수준: 코치 · 임원진만 */
+  const ps = await open({ name: '코치님', role: 'coach' }, { votes: cv });
+  await ps.evaluate(() => { window.switchTab('coach'); window.vxCoachSub('players'); }); await ps.waitForTimeout(300);
+  await ps.evaluate(() => window.vxPosEdit('김민수')); await ps.waitForTimeout(150);
+  await ps.click('.vpo-erow:has(span:text-is("세터")) .vpo-lv button:nth-child(6)');
+  await ps.click('.vpo-erow:has(span:text-is("레프트백")) .vpo-lv button:nth-child(2)');
+  await ps.fill('#vpMemo', '왼손잡이'); await ps.evaluate(() => window.vxPosSave()); await ps.waitForTimeout(300);
+  ok(await ps.evaluate(() => { const n = (window.__FAKE.playerNotes || {})['김민수']; return !!n && n.pos['세터'] === 5 && n.pos['레프트백'] === 1 && n.memo === '왼손잡이'; }), '포지션 여러 개 + 수준(1~5) + 메모 저장');
+  await ps.evaluate(() => window.vxPlayerPos('세터')); await ps.waitForTimeout(200);
+  ok(await ps.locator('.vc-ptable tbody tr').count() === 1 && (await ps.locator('.vc-ptable').textContent()).includes('세터5'), '선수 탭: 세터로 거르면 그 사람만');
+  const evId = await ps.evaluate((d) => window.__vega.sampleData.events.find(e => e.date === d).id, ds(2));
+  await ps.evaluate((id) => window.openLineupEditor(id), evId); await ps.waitForTimeout(300);
+  await ps.evaluate(() => window.lineupPosFilter('세터')); await ps.waitForTimeout(200);
+  ok(await ps.locator('#lineupRoster .lineup-chip').count() === 1 && (await ps.locator('#lineupRoster .lineup-chip').textContent()).includes('김민수'), '엔트리 명단: 세터로 거르면 할 수 있는 사람만');
+  await ps.evaluate(() => window.closeLineupModal());
+  const pm = await open({ name: '김민수', role: 'member' }, { votes: cv });
+  await pm.evaluate(() => { window.__FAKE.playerNotes = { '김민수': { name: '김민수', pos: { 세터: 3 } } }; }); await pm.waitForTimeout(300);
+  ok(await pm.evaluate(() => Object.keys(window.__vega.sampleData.playerNotes || {}).length === 0 && !document.querySelector('.vpo-tag')), '일반 회원은 포지션 정보를 받지도 보지도 않음');
+  for (const [u, label] of [[{ name: '김민수', role: 'member' }, '정회원'], [{ name: '준회원A', role: 'associate' }, '준회원'], [{ name: '한지민', role: 'rest' }, '쉼회원']]) {
+    const nm = await open(u, { members: more, votes: cv });
+    await nm.evaluate(() => window.switchTab('coach')); await nm.waitForTimeout(300);
+    const before = await nm.evaluate((d) => JSON.stringify((window.__FAKE.trainingPlans || {})[d] || null), ds(2));
+    await nm.evaluate(() => window.vxPlanSave && window.vxPlanSave());
+    ok(await nm.locator('#nav-coach').count() === 0 && await nm.locator('.vc-seg').count() === 0 && (await nm.evaluate((d) => JSON.stringify((window.__FAKE.trainingPlans || {})[d] || null), ds(2))) === before, label + '에게는 코치 탭이 없고 훈련 계획도 못 바꿈');
+  }
+
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
   console.log(fails ? `\n❌ ${fails}개 실패` : '\n✅ 모두 통과');

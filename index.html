@@ -6,7 +6,7 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '44';
+  <script>window.VEGA_V = '46';
     /* 화면 버튼(onclick)에 이름·글 같은 값을 넣을 때 꼭 이걸로 감싸요. 따옴표 등이 들어 있어도 코드로 실행되지 않게 막아 줘요. */
     window.vxJ = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
@@ -2061,7 +2061,7 @@
         suggestions: sugg.filter(d => before(d.data().date) || !d.data().date),
         lineups: lineups.filter(d => before(d.data().date)),
         journals: journals.filter(d => before(d.data().date) || !d.data().date),
-        trainingPlans: plans
+        trainingPlans: plans.filter(d => d.id === 'current' || !d.data().date || before(d.data().date))
       };
     }
     const SEASON_LABEL = { events: '일정', regularVotes: '정기운동 투표·게스트', polls: '일정·자유 투표', reactions: '운동 만족도', posts: '게시글(공지·영상 제외)', comments: '댓글', suggestions: '익명 건의사항', lineups: '엔트리', journals: '회원 일지', trainingPlans: '훈련 계획' };
@@ -4590,7 +4590,7 @@
       refresh: refreshCurrentTab,
       esc: escH, badges: getMemberBadges, rank: getAttendanceRanking, past: getPastRegularEventsAsc,
       eligible: isEligibleEvent, reactions: () => reactionsByDate,
-      bumpMembers, roleLabels, loadMemberPw, isVoter, mayVote,
+      bumpMembers, roleLabels, loadMemberPw, isVoter, mayVote, approvedGuests,
       pendingGuests: () => totalPendingGuests(), isPast: isEventPast
     };
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
