@@ -1021,6 +1021,99 @@ window.vxJournalDel = async () => {
   try { await deleteDoc(doc(db, 'journals', jd.id)); window.vxClose(); } catch (e) { alert('삭제 중 오류가 발생했습니다.'); }
 };
 
+/* ===================== 훈련 신청 =====================
+   trainingRequests/{id} = { by, skills: [], note, date, likes: [이름], status: open | planned | archived, plannedFor }
+   - 신청 · 👍: 임원진 · 정회원  /  신청한 사람 이름은 코치 · 임원진 화면에만 보여요
+   - 최근 30일 신청만 불러와요 (오래된 건 저절로 목록에서 빠짐) */
+const REQ_SKILLS = [...TAGS, '포지션 연습'];
+const REQ_MAX_OPEN = 3;
+sampleData.trainingRequests = sampleData.trainingRequests || [];
+const canRequest = () => !!U() && V.isVoter(U());
+const reqScore = (r) => 1 + (r.likes || []).filter(n => n !== r.by).length;
+const openRequests = () => (sampleData.trainingRequests || []).filter(r => r.status === 'open').sort((a, b) => (reqScore(b) - reqScore(a)) || String(b.date).localeCompare(String(a.date)));
+const myRequests = () => (sampleData.trainingRequests || []).filter(r => U() && r.by === U().name && r.status !== 'archived').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+let reqDraft = { skills: [], note: '' };
+const reqSkillTags = (r) => (r.skills || []).map(k => `<i class="vr-skill">${lnEsc(k)}</i>`).join('');
+function reqModalHTML() {
+  const me = U().name, mine = myRequests(), myOpen = mine.filter(r => r.status === 'open').length;
+  const others = openRequests().filter(r => r.by !== me);
+  const full = myOpen >= REQ_MAX_OPEN;
+  return `<div class="flex justify-between items-center mb-1"><h3 class="text-base font-black m-0">원하는 훈련 신청</h3><button onclick="window.vxClose()" class="text-gray-400 font-bold text-xl" aria-label="닫기">&times;</button></div>
+    <p class="text-xs v2-mut mt-0 mb-3">코치님이 훈련 계획을 짤 때 참고해요 · 이름은 코치님과 임원진만 봐요</p>
+    ${full ? `<p class="vr-note">진행 중인 신청이 ${REQ_MAX_OPEN}개예요. 반영되거나 지우면 다시 신청할 수 있어요.</p>` : `
+    <p class="vr-lab">연습하고 싶은 것 <span>여러 개 골라도 돼요</span></p>
+    <div class="vr-chips" role="group" aria-label="기술">${REQ_SKILLS.map(k => `<button type="button" class="${reqDraft.skills.includes(k) ? 'is-on' : ''}" aria-pressed="${reqDraft.skills.includes(k)}" onclick="window.vxReqSkill('${vxJ(k)}')">${lnEsc(k)}</button>`).join('')}</div>
+    <label for="vrNote" class="vr-lab">한 줄 메모 <span>선택</span></label>
+    <input id="vrNote" type="text" maxlength="100" value="${lnEsc(reqDraft.note)}" oninput="window.vxReqNote(this)" placeholder="예: 플로터 서브 받는 연습을 하고 싶어요" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm">
+    <button type="button" class="v2-btn is-red w-full mt-3" onclick="window.vxReqSend()" ${reqDraft.skills.length ? '' : 'disabled'}>신청하기</button>`}
+    ${mine.length ? `<p class="vr-lab" style="margin-top:18px">내 신청</p>${mine.map(r => `<div class="vr-item"><div class="vr-top">${reqSkillTags(r)}<span class="vr-like is-static">👍 ${reqScore(r) - 1}</span></div>
+      ${r.note ? `<p class="vr-memo">${lnEsc(r.note)}</p>` : ''}
+      <div class="vr-foot">${r.status === 'planned' ? `<b class="vr-ok">✓ ${dayLabel(r.plannedFor)} 훈련에 반영</b>` : `<span>${(r.date || '').slice(5).replace('-', '/')} 신청 · 기다리는 중</span><button type="button" class="vc-link" onclick="window.vxReqDel('${vxJ(r.id)}')">지우기</button>`}</div></div>`).join('')}` : ''}
+    <p class="vr-lab" style="margin-top:18px">다른 회원의 신청 <span>나도 원하면 👍</span></p>
+    ${others.length ? others.map(r => { const on = (r.likes || []).includes(me); return `<div class="vr-item"><div class="vr-top">${reqSkillTags(r)}<button type="button" class="vr-like ${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="window.vxReqLike('${vxJ(r.id)}')">👍 ${reqScore(r) - 1}</button></div>${r.note ? `<p class="vr-memo">${lnEsc(r.note)}</p>` : ''}</div>`; }).join('') : '<p class="text-sm v2-mut m-0">아직 없어요.</p>'}
+    <button type="button" class="v2-btn w-full mt-4" onclick="window.vxClose()">닫기</button>`;
+}
+const reqRender = () => { const m = document.getElementById('vxModal'); if (m && !m.classList.contains('hidden') && m.dataset.kind === 'req') { const y = m.firstChild.scrollTop; m.firstChild.innerHTML = reqModalHTML(); m.firstChild.scrollTop = y; } };
+window.vxReqOpen = () => {
+  if (!canRequest()) return showToast('훈련 신청은 임원진 · 정회원만 할 수 있어요');
+  modal(reqModalHTML()); const m = document.getElementById('vxModal'); if (m) m.dataset.kind = 'req';
+};
+window.vxReqSkill = (k) => { const a = reqDraft.skills; reqDraft.skills = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; reqRender(); };
+window.vxReqNote = (el) => { reqDraft.note = el.value; };
+window.vxReqSend = async () => {
+  if (!canRequest() || !reqDraft.skills.length) return;
+  if (myRequests().filter(r => r.status === 'open').length >= REQ_MAX_OPEN) return alert(`진행 중인 신청은 ${REQ_MAX_OPEN}개까지예요.`);
+  try {
+    await addDoc(collection(db, 'trainingRequests'), { by: U().name, skills: REQ_SKILLS.filter(k => reqDraft.skills.includes(k)), note: reqDraft.note.trim().slice(0, 100), date: getTodayString(), likes: [], status: 'open', createdAt: serverTimestamp() });
+    reqDraft = { skills: [], note: '' }; showToast('코치님께 신청했어요 🙌'); reqRender();
+  } catch (e) { alert('신청 중 오류가 발생했습니다.'); }
+};
+window.vxReqLike = async (id) => {
+  const r = (sampleData.trainingRequests || []).find(x => x.id === id); if (!r || !canRequest()) return;
+  const me = U().name, likes = r.likes || [];
+  try { await updateDoc(doc(db, 'trainingRequests', id), { likes: likes.includes(me) ? likes.filter(n => n !== me) : [...likes, me] }); } catch (e) { alert('잠시 후 다시 눌러 주세요.'); }
+};
+window.vxReqDel = async (id) => {
+  const r = (sampleData.trainingRequests || []).find(x => x.id === id);
+  if (!r || !U() || r.by !== U().name || !confirm('이 신청을 지울까요?')) return;
+  try { await deleteDoc(doc(db, 'trainingRequests', id)); showToast('신청을 지웠어요'); } catch (e) { alert('삭제 중 오류가 발생했습니다.'); }
+};
+/* 코치 · 임원진: 계획에 넣기 / 보관 */
+let planReqs = {};   /* { 날짜: [신청 id] } 계획을 저장하면 그 신청들이 '반영됨'이 돼요 */
+window.vxReqToPlan = (id) => {
+  const r = (sampleData.trainingRequests || []).find(x => x.id === id); if (!r || !isStaff() || !planDate) return;
+  const cur = String(planDrafts[planDate] ?? planText(planDate)).replace(/\s+$/, '');
+  const line = `· ${(r.skills || []).join(', ')}${r.note ? ` (${r.note})` : ''} — 회원 신청 ${reqScore(r)}명`;
+  planDrafts[planDate] = (cur ? cur + '\n' : '') + line;
+  planReqs[planDate] = [...new Set([...(planReqs[planDate] || []), id])];
+  renderCoach(document.getElementById('app'));
+  showToast(`${dayLabel(planDate)} 계획에 넣었어요. 저장하면 반영돼요`);
+};
+window.vxReqArchive = async (id) => {
+  if (!isStaff() || !confirm('이 신청을 보관할까요? 목록에서 빠져요.')) return;
+  try { await updateDoc(doc(db, 'trainingRequests', id), { status: 'archived', archivedBy: U().name }); } catch (e) { alert('잠시 후 다시 해 주세요.'); }
+};
+let reqSeen = +(localStorage.getItem('vxReqSeen') || 0);
+const reqNew = () => openRequests().some(r => (r.createdAt && (r.createdAt.toMillis ? r.createdAt.toMillis() : (r.createdAt.seconds || 0) * 1000)) > reqSeen);
+function coachReqCardHTML() {
+  const list = openRequests(), all = (sampleData.trainingRequests || []).filter(r => r.status !== 'archived');
+  const cnt = {}; list.forEach(r => (r.skills || []).forEach(k => cnt[k] = (cnt[k] || 0) + reqScore(r)));
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5), max = top.length ? top[0][1] : 0;
+  const done = all.filter(r => r.status === 'planned');
+  return `<section class="v2-card" aria-label="회원 훈련 신청">
+    <div class="v2-head" style="margin-bottom:4px"><h3 class="v2-h"><span>🙋</span> 회원 신청 ${list.length ? `<span class="vr-cnt">${list.length}</span>` : ''}</h3></div>
+    <p class="v2-sub" style="margin:0 0 10px">최근 30일 · 👍 많은 순 · '계획에 넣기'를 누르고 계획을 저장하면 반영돼요</p>
+    ${top.length ? `<div class="vr-rank">${top.map(([k, c], i) => `<div><span>${lnEsc(k)}</span><span class="v2-meter ${i === 0 ? 'is-red' : ''}"><span style="width:${Math.round(c / max * 100)}%"></span></span><b>${c}</b></div>`).join('')}</div>` : ''}
+    ${list.length ? list.map(r => { const pend = Object.values(planReqs).some(a => a.includes(r.id)); return `<div class="vr-item">
+      <div class="vr-top">${reqSkillTags(r)}<span class="vr-like is-static">👍 ${reqScore(r) - 1}</span></div>
+      ${r.note ? `<p class="vr-memo">${lnEsc(r.note)}</p>` : ''}
+      <div class="vr-foot"><span>${lnEsc(r.by || '')} · ${(r.date || '').slice(5).replace('-', '/')}</span>
+        <span class="flex gap-1">${pend ? '<b class="vr-ok">넣음 · 저장 대기</b>' : `<button type="button" class="vc-link" onclick="window.vxReqArchive('${vxJ(r.id)}')" style="color:var(--vg-faint)">보관</button>${planDate ? `<button type="button" class="v2-btn is-sm" onclick="window.vxReqToPlan('${vxJ(r.id)}')">계획에 넣기</button>` : ''}`}</span></div>
+    </div>`; }).join('') : '<p class="text-sm v2-mut m-0">아직 들어온 신청이 없어요.</p>'}
+    ${done.length ? `<p class="vr-lab" style="margin-top:14px">반영한 신청 <span>${done.length}개</span></p>${done.slice(0, 5).map(r => `<p class="vr-donel">${reqSkillTags(r)}<span>${dayLabel(r.plannedFor)} · ${lnEsc(r.by || '')}</span></p>`).join('')}` : ''}
+  </section>`;
+}
+
 /* ===================== 코치 탭 ===================== */
 let coachJLimit = 5;
 window.vxCoachOpen = (id) => {
@@ -1141,7 +1234,9 @@ window.vxPlanSave = async () => {
     if (text) await setDoc(doc(db, 'trainingPlans', d), { date: d, text, by: U().name, updatedAt: serverTimestamp() });
     else if ((sampleData.plans || {})[d]) await deleteDoc(doc(db, 'trainingPlans', d));
     delete planDrafts[d];
-    showToast(text ? `${dayLabel(d)} 훈련 계획을 저장했어요 🏋️` : '훈련 계획을 지웠어요');
+    const ids = text ? (planReqs[d] || []) : []; delete planReqs[d];
+    await Promise.all(ids.map(id => updateDoc(doc(db, 'trainingRequests', id), { status: 'planned', plannedFor: d, plannedBy: U().name }).catch(() => {})));
+    showToast(text ? `${dayLabel(d)} 훈련 계획을 저장했어요 🏋️${ids.length ? ` · 신청 ${ids.length}개 반영` : ''}` : '훈련 계획을 지웠어요');
   } catch (e) { alert('저장 중 오류가 발생했습니다.'); }
 };
 
@@ -1206,7 +1301,7 @@ function renderCoach(app) {
       ${nx ? `<span class="vc-mini-when">${dayLabel(nx.date)} ${lnEsc(nx.time || '')}</span><span class="vc-mini-n">참가 <b>${at.yes.length}</b> · 게스트 <b>${at.guests.length}</b> · 미정 <b class="${at.undecided.length ? 'is-amber' : ''}">${at.undecided.length}</b></span>` : '<span class="vc-mini-when">예정된 정기운동 없음</span>'}
     </button></section>`;
   const seg = `<div class="v2-seg vc-seg" role="tablist" aria-label="코치 탭 메뉴" style="--n:${tabs.length}">${tabs.map(([k, l]) =>
-    `<button type="button" role="tab" aria-selected="${coachSub === k}" class="${coachSub === k ? 'is-on' : ''}" onclick="window.vxCoachSub('${k}')">${l}${k === 'journal' && unreplied.length ? '<i class="vc-dotn" aria-label="코멘트 대기 있음"></i>' : ''}${k === 'plan' && nx && !planText(nx.date) ? '<i class="vc-dotn" aria-label="다음 운동 계획 없음"></i>' : ''}</button>`).join('')}</div>`;
+    `<button type="button" role="tab" aria-selected="${coachSub === k}" class="${coachSub === k ? 'is-on' : ''}" onclick="window.vxCoachSub('${k}')">${l}${k === 'journal' && unreplied.length ? '<i class="vc-dotn" aria-label="코멘트 대기 있음"></i>' : ''}${k === 'plan' && ((nx && !planText(nx.date)) || (coachSub !== 'plan' && reqNew())) ? '<i class="vc-dotn" aria-label="확인할 것 있음"></i>' : ''}</button>`).join('')}</div>`;
 
   let body = '';
   if (coachSub === 'day') {
@@ -1234,6 +1329,7 @@ function renderCoach(app) {
     const hist = Object.values(sampleData.plans || {}).filter(x => x.date && x.date < getTodayString() && (x.text || '').trim()).sort((a, b) => b.date.localeCompare(a.date));
     const val = planDate ? (planDrafts[planDate] ?? planText(planDate)) : '';
     const saved = planDate && (sampleData.plans || {})[planDate];
+    if (reqNew()) { reqSeen = Date.now(); localStorage.setItem('vxReqSeen', String(reqSeen)); }
     body = card('운동날별 훈련 계획', '<span>🏋️</span> 운동날별 훈련 계획', '다음 운동 계획은 회원 홈에 보이고, 운동날 오후 3시 알림에도 실려요',
       dates.length ? `<div class="vc-dates" data-noswipe>${dates.map(d => `<button type="button" class="vc-date ${d === planDate ? 'is-on' : ''}" aria-pressed="${d === planDate}" onclick="window.vxPlanDate('${vxJ(d)}')">${dayLabel(d)}${planDirty(d) ? '<i class="is-draft" aria-label="저장 안 됨">●</i>' : planText(d) ? '<i aria-label="계획 있음">✓</i>' : ''}${(() => { const n = coachAttend(d); const c = n.yes.length + n.guests.length; return c ? `<small>${c}명</small>` : ''; })()}</button>`).join('')}</div>
         <label for="vxPlanInput" class="sr-only">${planDate ? dayLabel(planDate) : ''} 훈련 계획</label>
@@ -1243,6 +1339,7 @@ function renderCoach(app) {
         ${saved ? `<p class="text-[11px] v2-mut mt-1 mb-0">${lnEsc(saved.by || '')} 저장 · 내용을 모두 지우고 저장하면 계획이 지워져요</p>` : ''}
         <button onclick="window.vxPlanSave()" class="v2-btn is-ink w-full mt-2" style="min-height:48px">${planDate ? dayLabel(planDate) + ' ' : ''}계획 저장</button>`
         : '<div class="v2-empty"><p>계획을 적을 다가오는 정기운동이 없어요.</p></div>')
+    + coachReqCardHTML()
     + card('지난 훈련 계획', '<span>📦</span> 지난 훈련 계획', hist.length ? '눌러서 지금 고른 날짜로 가져올 수 있어요' : '',
       hist.length ? hist.slice(0, planHistN).map(x => `<div class="vc-hist"><div class="flex justify-between items-center gap-2"><b>${dayLabel(x.date)}</b>${dates.length ? `<button type="button" class="vc-link" onclick="window.vxPlanUse('${vxJ(x.date)}')">가져오기</button>` : ''}</div><p>${lnEsc(x.text)}</p></div>`).join('')
         + (hist.length > planHistN ? '<button type="button" class="v2-btn w-full mt-2" onclick="window.vxPlanHistMore()">더보기</button>' : '')
@@ -1319,12 +1416,22 @@ function renderCoach(app) {
 
 /* ===================== 탭/화면 연결 ===================== */
 function planCardHTML() {
-  /* 다음 정기운동의 훈련 계획. 없으면 예전 '이번 주 훈련'(current)을 저장 후 7일 동안만 */
+  /* 다음 정기운동의 훈련 계획. 없으면 예전 '이번 주 훈련'(current)을 저장 후 7일 동안만.
+     임원진 · 정회원에게는 계획이 없어도 '원하는 훈련 신청' 카드가 보여요 */
   const nx = upcomingRegular()[0], t = nx && planText(nx.date);
-  const card = (title, text) => `<section class="v2-card mb-5" data-plan-card><div class="v2-head" style="margin-bottom:8px"><h2 class="v2-h"><span>🏋️</span> ${title}</h2></div><p class="text-sm leading-relaxed whitespace-pre-line m-0">${lnEsc(text)}</p></section>`;
-  if (t) return card(`${dayLabel(nx.date)} 훈련 계획`, t);
   const old = sampleData.plan, at = old && old.updatedAt && (old.updatedAt.toMillis ? old.updatedAt.toMillis() : old.updatedAt.seconds * 1000);
-  return old && (old.text || '').trim() && at && Date.now() - at < 7 * 864e5 ? card('이번 주 훈련', old.text.trim()) : '';
+  const oldOk = old && (old.text || '').trim() && at && Date.now() - at < 7 * 864e5;
+  const title = t ? `${dayLabel(nx.date)} 훈련 계획` : oldOk ? '이번 주 훈련' : '훈련';
+  const text = t || (oldOk ? old.text.trim() : '');
+  const canReq = canRequest();
+  if (!text && !canReq) return '';
+  const mine = canReq ? myRequests() : [], planned = mine.filter(r => r.status === 'planned' && r.plannedFor >= getTodayString());
+  const reqBar = canReq ? `<div class="vr-home ${text ? '' : 'is-solo'}">
+      ${planned.length ? `<p class="vr-done">✓ 내 신청이 ${dayLabel(planned[0].plannedFor)} 훈련에 반영됐어요</p>` : ''}
+      <button type="button" class="v2-btn ${text ? 'is-sm' : 'is-ink'} w-full" onclick="window.vxReqOpen()">원하는 훈련 신청${openRequests().length ? ` <span class="vr-cnt">${openRequests().length}</span>` : ''}</button>
+    </div>` : '';
+  return `<section class="v2-card mb-5" data-plan-card><div class="v2-head" style="margin-bottom:8px"><h2 class="v2-h"><span>🏋️</span> ${title}</h2></div>
+    ${text ? `<p class="text-sm leading-relaxed whitespace-pre-line m-0">${lnEsc(text)}</p>` : '<p class="text-sm v2-mut m-0">연습하고 싶은 기술이 있으면 코치님께 신청해 주세요.</p>'}${reqBar}</section>`;
 }
 function installCardHTML() {
   if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone || localStorage.getItem('vxInstallHide')) return '';
@@ -1448,6 +1555,7 @@ function syncNav() {
   bindLineups();
   bindPlans();
   bindPlayerNotes();
+  bindRequests();
   bindStatus();
   reportStatus(false);
   const nav = document.querySelector('nav');
@@ -1488,6 +1596,19 @@ function bindJournals() {
   if (u.role === 'coach') jUnsubs.push(onSnapshot(query(col, where('sharedWithCoach', '==', true)), (s) => { parts.shared = s.docs.map((d) => ({ id: d.id, ...d.data() })); merge(); }));
 }
 bindJournals();
+/* 훈련 신청: 임원진 · 정회원 · 코치만 불러와요 (최근 30일) */
+let trUnsub = null, trKey = null;
+function bindRequests() {
+  const u = U(), key = u && (V.isVoter(u) || u.role === 'coach') ? 'on' : '';
+  if (key === trKey) return;
+  trKey = key;
+  if (trUnsub) { trUnsub(); trUnsub = null; }
+  sampleData.trainingRequests = [];
+  if (!key) return;
+  trUnsub = onSnapshot(query(collection(db, 'trainingRequests'), where('date', '>=', agoStr(30))), (s) => {
+    sampleData.trainingRequests = s.docs.map(d => ({ id: d.id, ...d.data() })); paint(); reqRender();
+  }, () => {});
+}
 /* 가능한 포지션 · 수준: 코치 · 임원진만 불러와요 (다른 회원에게는 보내지도 않음) */
 let pnUnsub = null, pnKey = null;
 function bindPlayerNotes() {

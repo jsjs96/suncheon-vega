@@ -48,7 +48,7 @@ const errors = [];
       }
       return route.abort();   /* 글꼴 등 바깥 주소는 막음 (시험에는 필요 없음) */
     });
-    const data = seed(); Object.assign(data.polls, opts.polls || {}); Object.assign(data.members, opts.members || {}); Object.assign(data.regularVotes, opts.votes || {});
+    const data = seed(); Object.assign(data.polls, opts.polls || {}); Object.assign(data.members, opts.members || {}); Object.assign(data.regularVotes, opts.votes || {}); for (const k in (opts.extra || {})) data[k] = Object.assign(data[k] || {}, opts.extra[k]);
     await ctx.addInitScript(([data, user, dark]) => {
       window.__FAKE = JSON.parse(data);
       localStorage.setItem('vxDark', dark ? '1' : '0');
@@ -373,6 +373,23 @@ const errors = [];
   await ca.evaluate(() => window.switchTab('coach')); await ca.waitForTimeout(400);
   ok(await ca.locator('.vc-seg [role=tab]').count() === 4 && await ca.evaluate(() => { window.vxCoachSub('journal'); return !document.querySelector('[aria-label="회원 일지"]'); }), '임원진은 일지 없이 4개');
   await shot(co, 'coach-home-plan');
+
+  /* 훈련 신청: 임원진 · 정회원이 신청, 이름은 코치 · 임원진만 */
+  const rq0 = { r1: { by: '박준영', skills: ['리시브'], note: '플로터', date: ds(-2), likes: [], status: 'open' } };
+  const rm = await open({ name: '김민수', role: 'member' }, { votes: cv, extra: { trainingRequests: rq0 } });
+  await rm.evaluate(() => window.vxReqOpen()); await rm.waitForTimeout(150);
+  await rm.click('.vr-chips button:text-is("서브")'); await rm.evaluate(() => window.vxReqSend()); await rm.waitForTimeout(300);
+  await rm.click('.vr-like:not(.is-static)'); await rm.waitForTimeout(300);
+  ok(await rm.evaluate(() => { const v = Object.values(window.__FAKE.trainingRequests); return v.some(r => r.by === '김민수' && r.skills[0] === '서브' && r.status === 'open') && window.__FAKE.trainingRequests.r1.likes.includes('김민수'); }), '정회원: 훈련 신청 + 나도 👍');
+  ok(!(await rm.locator('#vxModal').textContent()).includes('박준영'), '회원 화면에는 다른 신청자 이름이 안 보임');
+  const rqF = await rm.evaluate(() => window.__FAKE.trainingRequests), myId = Object.keys(rqF).find(k => rqF[k].by === '김민수');
+  const rc = await open({ name: '코치님', role: 'coach' }, { votes: cv, extra: { trainingRequests: rqF } });
+  await rc.evaluate(() => { window.switchTab('coach'); window.vxCoachSub('plan'); }); await rc.waitForTimeout(300);
+  ok((await rc.locator('[aria-label="회원 훈련 신청"]').textContent()).includes('박준영'), '코치는 신청자 이름을 봄');
+  await rc.evaluate((id) => window.vxReqToPlan(id), myId); await rc.evaluate(() => window.vxPlanSave()); await rc.waitForTimeout(400);
+  ok(await rc.evaluate(([id, d]) => window.__FAKE.trainingRequests[id].status === 'planned' && window.__FAKE.trainingRequests[id].plannedFor === d && window.__FAKE.trainingPlans[d].text.includes('서브'), [myId, ds(2)]), '계획에 넣고 저장하면 신청이 반영됨');
+  const ra = await open({ name: '준회원A', role: 'associate' }, { members: more, votes: cv, extra: { trainingRequests: rqF } });
+  ok(await ra.evaluate(() => window.__vega.sampleData.trainingRequests.length === 0) && await ra.locator('[data-plan-card] .vr-home').count() === 0, '준회원은 훈련 신청이 안 보임');
 
   /* 가능한 포지션 · 수준: 코치 · 임원진만 */
   const ps = await open({ name: '코치님', role: 'coach' }, { votes: cv });
