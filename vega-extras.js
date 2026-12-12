@@ -1219,7 +1219,7 @@ function renderCoach(app) {
         ${coachNoShow ? `<p class="vc-lab">불참</p><div class="vc-chips">${at.no.map(m => chip(m.name, extraTag(m), 'is-no')).join('') || '<span class="text-xs v2-mut">없음</span>'}</div>
           <p class="vc-lab">아직 미정</p><div class="vc-chips">${at.undecided.map(m => chip(m.name, '', 'is-wait')).join('') || '<span class="text-xs v2-mut">없음</span>'}</div>
           ${at.undecided.length ? '<button type="button" class="v2-btn is-sm w-full mt-3" onclick="window.vxCopyUndecided()">미정 회원 독려 문구 복사</button>' : ''}` : ''}`)
-      + card('그날 훈련 계획', '<span>🏋️</span> 그날 훈련 계획', p ? '' : '아직 안 적었어요. 적어 두면 회원들 홈에 보이고, 운동날 오후 3시 알림에도 함께 나가요.',
+      + card('그날 훈련 계획', '<span>🏋️</span> 그날 훈련 계획', p ? '' : '아직 안 적었어요 · 적으면 회원 홈과 오후 3시 알림에 나가요',
         p ? `<p class="vc-plan">${lnEsc(p)}</p><button type="button" class="v2-btn is-sm w-full mt-3" onclick="window.vxPlanWrite('${vxJ(nx.date)}')">계획 고치기</button>`
           : `<button type="button" class="v2-btn is-red w-full" onclick="window.vxPlanWrite('${vxJ(nx.date)}')">훈련 계획 쓰기</button>`)
       + card('그날 엔트리', '<span>📋</span> 그날 엔트리', '',
@@ -1234,7 +1234,7 @@ function renderCoach(app) {
     const hist = Object.values(sampleData.plans || {}).filter(x => x.date && x.date < getTodayString() && (x.text || '').trim()).sort((a, b) => b.date.localeCompare(a.date));
     const val = planDate ? (planDrafts[planDate] ?? planText(planDate)) : '';
     const saved = planDate && (sampleData.plans || {})[planDate];
-    body = card('운동날별 훈련 계획', '<span>🏋️</span> 운동날별 훈련 계획', '날짜를 고르고 적어 주세요. 다음 운동 계획이 회원들 홈에 보이고, 운동날 오후 3시에 참가자에게 알림으로도 가요.',
+    body = card('운동날별 훈련 계획', '<span>🏋️</span> 운동날별 훈련 계획', '다음 운동 계획은 회원 홈에 보이고, 운동날 오후 3시 알림에도 실려요',
       dates.length ? `<div class="vc-dates" data-noswipe>${dates.map(d => `<button type="button" class="vc-date ${d === planDate ? 'is-on' : ''}" aria-pressed="${d === planDate}" onclick="window.vxPlanDate('${vxJ(d)}')">${dayLabel(d)}${planDirty(d) ? '<i class="is-draft" aria-label="저장 안 됨">●</i>' : planText(d) ? '<i aria-label="계획 있음">✓</i>' : ''}${(() => { const n = coachAttend(d); const c = n.yes.length + n.guests.length; return c ? `<small>${c}명</small>` : ''; })()}</button>`).join('')}</div>
         <label for="vxPlanInput" class="sr-only">${planDate ? dayLabel(planDate) : ''} 훈련 계획</label>
         <textarea id="vxPlanInput" rows="6" oninput="window.vxPlanInput(this)" maxlength="2000" placeholder="예)&#10;1. 몸풀기 · 패스 15분&#10;2. 리시브 → 토스 연결 20분&#10;3. 6:6 게임" class="w-full p-3 border border-gray-300 rounded-xl text-sm leading-relaxed mt-3">${lnEsc(val)}</textarea>
@@ -1243,8 +1243,8 @@ function renderCoach(app) {
         ${saved ? `<p class="text-[11px] v2-mut mt-1 mb-0">${lnEsc(saved.by || '')} 저장 · 내용을 모두 지우고 저장하면 계획이 지워져요</p>` : ''}
         <button onclick="window.vxPlanSave()" class="v2-btn is-ink w-full mt-2" style="min-height:48px">${planDate ? dayLabel(planDate) + ' ' : ''}계획 저장</button>`
         : '<div class="v2-empty"><p>계획을 적을 다가오는 정기운동이 없어요.</p></div>')
-    + card('지난 훈련 계획', '<span>🗂️</span> 지난 훈련 계획', hist.length ? '눌러서 지금 고른 날짜로 가져올 수 있어요' : '',
-      hist.length ? hist.slice(0, planHistN).map(x => `<div class="vc-hist"><div class="flex justify-between items-center gap-2"><b>${dayLabel(x.date)}</b>${dates.length ? `<button type="button" class="v2-btn is-sm" onclick="window.vxPlanUse('${vxJ(x.date)}')">가져오기</button>` : ''}</div><p>${lnEsc(x.text)}</p></div>`).join('')
+    + card('지난 훈련 계획', '<span>📦</span> 지난 훈련 계획', hist.length ? '눌러서 지금 고른 날짜로 가져올 수 있어요' : '',
+      hist.length ? hist.slice(0, planHistN).map(x => `<div class="vc-hist"><div class="flex justify-between items-center gap-2"><b>${dayLabel(x.date)}</b>${dates.length ? `<button type="button" class="vc-link" onclick="window.vxPlanUse('${vxJ(x.date)}')">가져오기</button>` : ''}</div><p>${lnEsc(x.text)}</p></div>`).join('')
         + (hist.length > planHistN ? '<button type="button" class="v2-btn w-full mt-2" onclick="window.vxPlanHistMore()">더보기</button>' : '')
         : '<p class="text-sm v2-mut m-0">아직 지난 계획이 없어요. 운동이 끝나면 여기에 쌓여요.</p>');
   }
@@ -1277,19 +1277,20 @@ function renderCoach(app) {
     if (playerPos) rows = rows.filter(r => plv(r.name) > 0).sort((a, b) => (plv(b.name) - plv(a.name)) || ((b.rate ?? -1) - (a.rate ?? -1)));
     const shown = coachPlayersAll || playerPos ? rows : rows.slice(0, 10);
     const dot = { yes: ['is-yes', '참가'], no: ['is-no', '불참'], none: ['is-none', '투표 안 함'], na: ['is-na', '가입 전'] };
-    body = card('선수 현황', '<span>📊</span> 선수 현황', `임원진 · 정회원만 집계 · 선발은 공개된 엔트리 기준`,
+    body = card('선수 현황', '<span>📊</span> 선수 현황', `이름을 누르면 포지션과 수준을 적어요 · 임원진 · 정회원만`,
       rows.length ? `<div class="vc-mini" style="margin-bottom:10px"><div><b>${avg === null ? '-' : avg + '%'}</b><span>팀 평균 출석률</span></div><div><b>${total}</b><span>지난 정기운동</span></div><div><b class="${rated.filter(r => r.rate < 50).length ? 'is-amber' : ''}">${rated.filter(r => r.rate < 50).length}</b><span>출석 50% 미만</span></div></div>
         <div class="vpo-filter" data-noswipe role="group" aria-label="포지션으로 보기"><button type="button" class="${playerPos ? '' : 'is-on'}" aria-pressed="${!playerPos}" onclick="window.vxPlayerPos('')">전체</button>${POSITIONS.map(k => { const c = rows.filter(r => posOf(r.name).some(([x]) => x === k)).length; return `<button type="button" class="${playerPos === k ? 'is-on' : ''}" aria-pressed="${playerPos === k}" onclick="window.vxPlayerPos('${k}')">${k}${c ? ` <small>${c}</small>` : ''}</button>`; }).join('')}</div>
         ${levelBand(true)}
-        ${noPos && !playerPos ? `<p class="vpo-hint">이름을 누르면 가능한 포지션과 수준을 적을 수 있어요 · 아직 안 적은 사람 ${noPos}명</p>` : ''}
-        ${playerPos ? `<p class="vpo-hint">${playerPos}를 할 수 있는 사람 ${rows.length}명 · 수준 높은 순</p>` : `<div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>`}
-        <div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 · 왼쪽이 오래된 것</span></div>
+        <div class="vc-tbar"><p>${playerPos ? `${playerPos} 가능 <b>${rows.length}명</b> · 수준 높은 순` : `<b>${rows.length}명</b>${noPos ? ` · 포지션 안 적음 ${noPos}명` : ''}`}</p>
+        ${playerPos ? '' : `<div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>`}</div>
+        
         <table class="vc-ptable"><thead><tr><th scope="col">이름</th><th scope="col">출석률</th><th scope="col">최근 운동</th><th scope="col" style="text-align:right">선발</th></tr></thead><tbody>
         ${shown.map(r => `<tr><td><button type="button" class="vpo-name" onclick="window.vxPosEdit('${vxJ(r.name)}')" aria-label="${lnEsc(r.name)} 포지션 적기"><b>${lnNoTag(r.name)}${lnEsc(r.name)}</b>${posTags(r.name, playerPos) || '<span class="vpo-none">+ 포지션</span>'}${((sampleData.playerNotes || {})[r.name] || {}).memo ? `<span class="vpo-memo">${lnEsc(sampleData.playerNotes[r.name].memo)}</span>` : ''}</button></td>
           <td><span class="vc-rate ${r.rate === null ? 'v2-mut' : r.rate < 50 ? 'is-low' : ''}">${r.rate === null ? '-' : r.rate + '%'}</span></td>
           <td><span class="vc-dots">${r.recent.map(s => `<i class="vc-dot ${dot[s][0]}" title="${dot[s][1]}"></i>`).join('')}</span><span class="sr-only">${r.recent.map(s => dot[s][1]).join(', ')}</span></td>
           <td style="text-align:right">${r.starts ? r.starts + '번' : '-'}</td></tr>`).join('')}
         </tbody></table>
+        <div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 · 왼쪽이 오래된 것</span></div>
         ${!playerPos && rows.length > 10 ? `<button type="button" class="v2-btn w-full mt-3" onclick="window.vxCoachPlayersAll()">${coachPlayersAll ? '접기' : `전체 ${rows.length}명 보기`}</button>` : ''}`
       : '<p class="text-sm v2-mut m-0">집계할 회원이 없어요.</p>');
   }

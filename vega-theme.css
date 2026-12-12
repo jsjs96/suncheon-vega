@@ -1212,3 +1212,24 @@ html body .vpo-lv > button.is-on.l1 { background: #d4d4d8; color: #18181b; }
 .vpo-band.is-mini b { font-size: 13px; }
 .vpo-band.is-mini span { font-size: 9.5px; white-space: nowrap; letter-spacing: -.3px; }
 html body .vpo-lv > button.is-on.l1 { background: #e4e4e7; color: #3f3f46; }
+/* 코치 탭 마무리 다듬기 */
+.vc-chip .no, .vc-ptable .no, .vc-hist .no { font-family: var(--vg-display); font-weight: 400; font-size: 12px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; background: #0A0A0A; color: #FFB61E; display: inline-flex; align-items: center; justify-content: center; line-height: 1; margin-right: 5px; }
+html.dark .vc-chip .no, html.dark .vc-ptable .no { background: #FFB61E; color: #0A0A0A; }
+.vc-chip .no { margin-right: 1px; }
+.vc-tbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 2px; min-height: 34px; }
+.vc-tbar p { margin: 0; font-size: 12px; color: var(--vg-faint); }
+.vc-tbar p b { color: var(--vg-text); }
+.vc-tbar .vc-sort { margin: 0; }
+html body .vc-tbar .vc-sort > button { min-height: 30px; padding: 0 9px; font-size: 11px; }
+.vc-ptable + .vc-legend { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--vg-line); color: var(--vg-faint); }
+.vc-ptable td:first-child { width: 52%; }
+html body .vc-link { min-height: 32px; padding: 0 4px; border: 0; background: none; color: #D91920; font-size: 12px; font-weight: 800; cursor: pointer; }
+.vc-hist p { margin-top: 4px; }
+.vc-plate:not(.is-mini) .v2-stats { margin-top: 12px; }
+#vxModal > div { color: var(--vg-text); }
+.vpo-erow > span { color: var(--vg-text); }
+@media (min-width: 1024px) {
+  .vc-body:not(.is-2) { max-width: 820px; }
+  .vc-plate.is-mini { max-width: none; }
+}
+html.dark body .vpo-lv > button.is-on.l0 { background: #3f3f46; color: #fff; }
