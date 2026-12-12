@@ -1035,11 +1035,40 @@ const planText = (d) => (((sampleData.plans || {})[d] || {}).text || '').trim();
 const upcomingRegular = () => sampleData.events.filter(e => e.type === 'regular' && !isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
 const dayLabel = (d) => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth() + 1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`; };
 const coachTabs = () => [['day', '운동날'], ['plan', '훈련'], ['entry', '엔트리'], ['players', '선수'], ...(isCoach() ? [['journal', '일지']] : [])];
-let coachSub = sessionStorage.getItem('vxCoachSub') || 'day', planDate = null, planDrafts = {}, coachNoShow = false, coachPlayersAll = false, planHistN = 5;
+let coachSub = sessionStorage.getItem('vxCoachSub') || 'day', planDate = null, planDrafts = {}, coachNoShow = false, coachPlayersAll = false, planHistN = 5, playerSort = 'rate';
+const planDirty = (d) => d && planDrafts[d] !== undefined && String(planDrafts[d]).trim() !== planText(d);
+const PLAN_QUICK = ['몸풀기', '패스', ...TAGS, '6:6 게임', '10분', '20분'];
 
 window.vxCoachSub = (k) => { coachSub = k; sessionStorage.setItem('vxCoachSub', k); renderCoach(document.getElementById('app')); window.scrollTo({ top: 0 }); };
 window.vxPlanDate = (d) => { planDate = d; renderCoach(document.getElementById('app')); };
-window.vxPlanInput = (el) => { if (planDate) planDrafts[planDate] = el.value; };
+window.vxPlanInput = (el) => {
+  if (!planDate) return;
+  planDrafts[planDate] = el.value;
+  const f = document.getElementById('vxPlanDirty'); if (f) f.hidden = !planDirty(planDate);
+};
+/* 자주 쓰는 말을 누르면 커서 자리에 넣기 (폰에서 빨리 쓰라고) */
+window.vxPlanQuick = (w) => {
+  const t = document.getElementById('vxPlanInput'); if (!t) return;
+  const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a, v = t.value;
+  const before = v.slice(0, a), lineStart = !before || before.endsWith('\n');
+  const add = (lineStart || before.endsWith(' ') ? '' : ' ') + w;
+  t.value = before + add + v.slice(b); const c = a + add.length;
+  t.focus(); t.setSelectionRange(c, c); window.vxPlanInput(t);
+};
+window.vxPlanLine = () => {
+  const t = document.getElementById('vxPlanInput'); if (!t) return;
+  const v = t.value.replace(/\s+$/, ''), n = (v.match(/^\d+\./gm) || []).length + 1;
+  t.value = (v ? v + '\n' : '') + n + '. '; t.focus(); t.setSelectionRange(t.value.length, t.value.length); window.vxPlanInput(t);
+};
+window.vxPlayerSort = (k) => { playerSort = k; renderCoach(document.getElementById('app')); };
+window.vxCopyUndecided = async () => {
+  const nx = upcomingRegular()[0]; if (!nx) return;
+  const names = coachAttend(nx.date).undecided.map(m => m.name);
+  if (!names.length) return showToast('미정인 회원이 없어요');
+  const text = `[순천 VEGA] ${dayLabel(nx.date)} ${nx.time || ''} 정기운동\n아직 투표 안 한 분: ${names.join(', ')}\n참가 · 불참만 눌러 주세요 🙏\nhttps://jsjs96.github.io/suncheon-vega/`;
+  try { await navigator.clipboard.writeText(text); showToast('독려 문구를 복사했어요. 단톡방에 붙여넣으세요', 3000); }
+  catch (e) { prompt('아래 문구를 복사해 주세요', text); }
+};
 window.vxPlanWrite = (d) => { planDate = d; window.vxCoachSub('plan'); setTimeout(() => { const t = document.getElementById('vxPlanInput'); if (t) t.focus(); }, 50); };
 window.vxPlanUse = (from) => {
   if (!planDate) return;
@@ -1078,7 +1107,7 @@ function coachAttend(date) {
 }
 /* 선수 현황: 출석률 집계 대상(임원진·정회원) + 최근 정기운동 5번 + 선발 횟수 */
 function coachPlayers() {
-  const past = (V.past ? V.past() : sampleData.events.filter(e => e.type === 'regular' && isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date))).slice(-5);
+  const all = V.past ? V.past() : sampleData.events.filter(e => e.type === 'regular' && isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date)), past = all.slice(-5);
   const starts = {};
   (sampleData.lineups || []).filter(l => l.status === 'published').forEach(l => (l.placed || []).forEach(p => starts[p.name] = (starts[p.name] || 0) + 1));
   const rows = V.rank().rows.map(r => ({
@@ -1086,7 +1115,7 @@ function coachPlayers() {
     recent: past.map(e => !V.eligible(r.name, e) ? 'na' : ({ '참가': 'yes', '불참': 'no' })[(sampleData.regularVotesByDate[e.date] || {})[r.name]] || 'none')
   }));
   rows.sort((a, b) => ((b.rate ?? -1) - (a.rate ?? -1)) || a.name.localeCompare(b.name, 'ko'));
-  return { rows, past };
+  return { rows, past, total: all.length };
 }
 
 function renderCoach(app) {
@@ -1137,7 +1166,8 @@ function renderCoach(app) {
         `${at.yes.length || at.guests.length ? `<div class="vc-chips">${at.yes.map(m => chip(m.name, extraTag(m))).join('')}${at.guests.map(g => chip(g.name, '게스트', 'is-guest')).join('')}</div>` : '<p class="text-sm v2-mut m-0">아직 참가를 누른 사람이 없어요.</p>'}
         <button type="button" class="vc-more" aria-expanded="${coachNoShow}" onclick="window.vxCoachNoShow()">불참 ${at.no.length} · 미정 ${at.undecided.length} ${coachNoShow ? '접기 ▲' : '보기 ▼'}</button>
         ${coachNoShow ? `<p class="vc-lab">불참</p><div class="vc-chips">${at.no.map(m => chip(m.name, extraTag(m), 'is-no')).join('') || '<span class="text-xs v2-mut">없음</span>'}</div>
-          <p class="vc-lab">아직 미정</p><div class="vc-chips">${at.undecided.map(m => chip(m.name, '', 'is-wait')).join('') || '<span class="text-xs v2-mut">없음</span>'}</div>` : ''}`)
+          <p class="vc-lab">아직 미정</p><div class="vc-chips">${at.undecided.map(m => chip(m.name, '', 'is-wait')).join('') || '<span class="text-xs v2-mut">없음</span>'}</div>
+          ${at.undecided.length ? '<button type="button" class="v2-btn is-sm w-full mt-3" onclick="window.vxCopyUndecided()">미정 회원 독려 문구 복사</button>' : ''}` : ''}`)
       + card('그날 훈련 계획', '<span>🏋️</span> 그날 훈련 계획', p ? '' : '아직 안 적었어요. 적어 두면 회원들 홈에 보이고, 운동날 오후 3시 알림에도 함께 나가요.',
         p ? `<p class="vc-plan">${lnEsc(p)}</p><button type="button" class="v2-btn is-sm w-full mt-3" onclick="window.vxPlanWrite('${vxJ(nx.date)}')">계획 고치기</button>`
           : `<button type="button" class="v2-btn is-red w-full" onclick="window.vxPlanWrite('${vxJ(nx.date)}')">훈련 계획 쓰기</button>`)
@@ -1154,9 +1184,11 @@ function renderCoach(app) {
     const val = planDate ? (planDrafts[planDate] ?? planText(planDate)) : '';
     const saved = planDate && (sampleData.plans || {})[planDate];
     body = card('운동날별 훈련 계획', '<span>🏋️</span> 운동날별 훈련 계획', '날짜를 고르고 적어 주세요. 다음 운동 계획이 회원들 홈에 보이고, 운동날 오후 3시에 참가자에게 알림으로도 가요.',
-      dates.length ? `<div class="vc-dates" data-noswipe>${dates.map(d => `<button type="button" class="vc-date ${d === planDate ? 'is-on' : ''}" aria-pressed="${d === planDate}" onclick="window.vxPlanDate('${vxJ(d)}')">${dayLabel(d)}${planText(d) ? '<i aria-label="계획 있음">✓</i>' : ''}</button>`).join('')}</div>
+      dates.length ? `<div class="vc-dates" data-noswipe>${dates.map(d => `<button type="button" class="vc-date ${d === planDate ? 'is-on' : ''}" aria-pressed="${d === planDate}" onclick="window.vxPlanDate('${vxJ(d)}')">${dayLabel(d)}${planDirty(d) ? '<i class="is-draft" aria-label="저장 안 됨">●</i>' : planText(d) ? '<i aria-label="계획 있음">✓</i>' : ''}${(() => { const n = coachAttend(d); const c = n.yes.length + n.guests.length; return c ? `<small>${c}명</small>` : ''; })()}</button>`).join('')}</div>
         <label for="vxPlanInput" class="sr-only">${planDate ? dayLabel(planDate) : ''} 훈련 계획</label>
         <textarea id="vxPlanInput" rows="6" oninput="window.vxPlanInput(this)" maxlength="2000" placeholder="예)&#10;1. 몸풀기 · 패스 15분&#10;2. 리시브 → 토스 연결 20분&#10;3. 6:6 게임" class="w-full p-3 border border-gray-300 rounded-xl text-sm leading-relaxed mt-3">${lnEsc(val)}</textarea>
+        <div class="vc-quick" data-noswipe aria-label="자주 쓰는 말 넣기"><button type="button" class="is-line" onclick="window.vxPlanLine()">+ 순서</button>${PLAN_QUICK.map(w => `<button type="button" onclick="window.vxPlanQuick('${vxJ(w)}')">${lnEsc(w)}</button>`).join('')}</div>
+        <p id="vxPlanDirty" class="vc-dirty" ${planDirty(planDate) ? '' : 'hidden'}>● 아직 저장 안 됐어요</p>
         ${saved ? `<p class="text-[11px] v2-mut mt-1 mb-0">${lnEsc(saved.by || '')} 저장 · 내용을 모두 지우고 저장하면 계획이 지워져요</p>` : ''}
         <button onclick="window.vxPlanSave()" class="v2-btn is-ink w-full mt-2" style="min-height:48px">${planDate ? dayLabel(planDate) + ' ' : ''}계획 저장</button>`
         : '<div class="v2-empty"><p>계획을 적을 다가오는 정기운동이 없어요.</p></div>')
@@ -1184,14 +1216,20 @@ function renderCoach(app) {
   }
 
   if (coachSub === 'players') {
-    const { rows, past } = coachPlayers();
+    const { rows, past, total } = coachPlayers();
+    if (playerSort === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    if (playerSort === 'starts') rows.sort((a, b) => (b.starts - a.starts) || ((b.rate ?? -1) - (a.rate ?? -1)));
+    const rated = rows.filter(r => r.rate !== null), avg = rated.length ? Math.round(rated.reduce((t, r) => t + r.rate, 0) / rated.length) : null;
+    const sorts = [['rate', '출석률순'], ['starts', '선발순'], ['name', '이름순']];
     const shown = coachPlayersAll ? rows : rows.slice(0, 10);
     const dot = { yes: ['is-yes', '참가'], no: ['is-no', '불참'], none: ['is-none', '투표 안 함'], na: ['is-na', '가입 전'] };
-    body = card('선수 현황', '<span>📊</span> 선수 현황', `출석률이 높은 순서예요 · 임원진 · 정회원만 집계 · 선발은 공개된 엔트리 기준`,
-      rows.length ? `<div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 (왼쪽이 오래된 것)</span></div>
+    body = card('선수 현황', '<span>📊</span> 선수 현황', `임원진 · 정회원만 집계 · 선발은 공개된 엔트리 기준`,
+      rows.length ? `<div class="vc-mini" style="margin-bottom:10px"><div><b>${avg === null ? '-' : avg + '%'}</b><span>팀 평균 출석률</span></div><div><b>${total}</b><span>지난 정기운동</span></div><div><b class="${rated.filter(r => r.rate < 50).length ? 'is-amber' : ''}">${rated.filter(r => r.rate < 50).length}</b><span>출석 50% 미만</span></div></div>
+        <div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>
+        <div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 · 왼쪽이 오래된 것</span></div>
         <table class="vc-ptable"><thead><tr><th scope="col">이름</th><th scope="col">출석률</th><th scope="col">최근 운동</th><th scope="col" style="text-align:right">선발</th></tr></thead><tbody>
         ${shown.map(r => `<tr><td><b>${lnNoTag(r.name)}${lnEsc(r.name)}</b></td>
-          <td><span class="vc-rate ${r.rate !== null && r.rate < 50 ? 'is-low' : ''}">${r.rate === null ? '-' : r.rate + '%'}</span></td>
+          <td><span class="vc-rate ${r.rate === null ? 'v2-mut' : r.rate < 50 ? 'is-low' : ''}">${r.rate === null ? '-' : r.rate + '%'}</span></td>
           <td><span class="vc-dots">${r.recent.map(s => `<i class="vc-dot ${dot[s][0]}" title="${dot[s][1]}"></i>`).join('')}</span><span class="sr-only">${r.recent.map(s => dot[s][1]).join(', ')}</span></td>
           <td style="text-align:right">${r.starts ? r.starts + '번' : '-'}</td></tr>`).join('')}
         </tbody></table>
@@ -1217,7 +1255,7 @@ function renderCoach(app) {
       ${shared.length > coachJLimit ? '<button onclick="window.vxCoachMore()" class="v2-btn w-full mt-2">더보기</button>' : ''}`);
   }
 
-  app.innerHTML = `<div class="vc-wrap space-y-4">${coachSub === 'day' ? plate : plateMini}${seg}<div class="space-y-4" role="tabpanel">${body}</div></div>`;
+  app.innerHTML = `<div class="vc-wrap">${coachSub === 'day' ? plate : plateMini}${seg}<div class="vc-body ${coachSub === 'day' || coachSub === 'plan' ? 'is-2' : ''}" role="tabpanel">${body}</div></div>`;
   if (keep) { const t = document.getElementById('vxPlanInput'); if (t) { t.focus(); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
 }
 

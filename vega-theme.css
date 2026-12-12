@@ -1134,3 +1134,20 @@ html.dark .vc-date.is-on { background: #f4f4f5; border-color: #f4f4f5; color: #0
 .vc-mini-n { font-size: 12px; color: #a1a1aa; white-space: nowrap; }
 .vc-mini-n b { color: #fff; font-size: 14px; }
 .vc-mini-n b.is-amber { color: #FFB61E; }
+.vc-wrap, .vc-body { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 1024px) {
+  .vc-body.is-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .vc-body.is-2 > :first-child { grid-row: span 3; }
+  .vc-seg { max-width: 640px; }
+}
+.vc-date small { font-size: 11px; font-weight: 600; opacity: .65; margin-left: 2px; }
+.vc-date i.is-draft { color: #D91920; font-size: 9px; }
+.vc-quick { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; scrollbar-width: none; }
+.vc-quick::-webkit-scrollbar { display: none; }
+html body .vc-quick > button { flex: 0 0 auto; min-height: 34px; padding: 0 11px; border-radius: 17px; border: 1px solid var(--vg-line); background: var(--vg-surface-2); color: var(--vg-text); font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .vc-quick > button.is-line { border-style: dashed; color: #D91920; border-color: #D91920; background: transparent; }
+.vc-dirty { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #D91920; }
+.vc-dirty[hidden] { display: none; }
+.vc-sort { display: flex; gap: 4px; margin-bottom: 10px; }
+html body .vc-sort > button { min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--vg-line); background: transparent; color: var(--vg-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .vc-sort > button.is-on { background: var(--vg-text); border-color: var(--vg-text); color: var(--vg-surface); }
