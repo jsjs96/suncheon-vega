@@ -373,6 +373,13 @@ const errors = [];
   await ca.evaluate(() => window.switchTab('coach')); await ca.waitForTimeout(400);
   ok(await ca.locator('.vc-seg [role=tab]').count() === 4 && await ca.evaluate(() => { window.vxCoachSub('journal'); return !document.querySelector('[aria-label="회원 일지"]'); }), '임원진은 일지 없이 4개');
   await shot(co, 'coach-home-plan');
+  for (const [u, label] of [[{ name: '김민수', role: 'member' }, '정회원'], [{ name: '준회원A', role: 'associate' }, '준회원'], [{ name: '한지민', role: 'rest' }, '쉼회원']]) {
+    const nm = await open(u, { members: more, votes: cv });
+    await nm.evaluate(() => window.switchTab('coach')); await nm.waitForTimeout(300);
+    const before = await nm.evaluate((d) => JSON.stringify((window.__FAKE.trainingPlans || {})[d] || null), ds(2));
+    await nm.evaluate(() => window.vxPlanSave && window.vxPlanSave());
+    ok(await nm.locator('#nav-coach').count() === 0 && await nm.locator('.vc-seg').count() === 0 && (await nm.evaluate((d) => JSON.stringify((window.__FAKE.trainingPlans || {})[d] || null), ds(2))) === before, label + '에게는 코치 탭이 없고 훈련 계획도 못 바꿈');
+  }
 
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
