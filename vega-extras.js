@@ -118,11 +118,11 @@ function lnMatch(name, q) {
 /* [추가] 배번: 회원 명단의 number (임원진이 회원 수정에서 입력) */
 const lnNo = (name) => { const m = sampleData.members.find(x => x.name === name); return m && m.number !== undefined && m.number !== null && String(m.number).trim() !== '' ? String(m.number).trim() : ''; };
 const lnNoTag = (name) => { const n = lnNo(name); return n ? `<b class="no">${lnEsc(n)}</b>` : ''; };
-/* [추가] 가능한 포지션 · 수준 (코치 · 임원진만 불러오고 보여요): playerNotes/{이름} = { name, pos: { 세터: 3, ... }, memo } · 수준 3 상 / 2 중 / 1 하 */
+/* [추가] 가능한 포지션 · 수준 (코치 · 임원진만 불러오고 보여요): playerNotes/{이름} = { name, pos: { 세터: 5, ... }, memo } · 수준 1~5 (5가 가장 높음) */
 const POSITIONS = ['세터', '레프트', '라이트', '속공', '앞차', '백차', '센터백', '라이트백', '레프트백'];
-const LEVELS = { 3: '상', 2: '중', 1: '하' };
+const LEVELS = { 5: '5', 4: '4', 3: '3', 2: '2', 1: '1' };   /* 1 처음 배우는 중 … 3 경기 가능 … 5 팀 주력 */
 sampleData.playerNotes = sampleData.playerNotes || {};
-const posOf = (name) => { const p = ((sampleData.playerNotes || {})[name] || {}).pos || {}; return POSITIONS.filter(k => p[k] >= 1 && p[k] <= 3).map(k => [k, p[k]]).sort((a, b) => b[1] - a[1]); };
+const posOf = (name) => { const p = ((sampleData.playerNotes || {})[name] || {}).pos || {}; return POSITIONS.filter(k => p[k] >= 1 && p[k] <= 5).map(k => [k, p[k]]).sort((a, b) => b[1] - a[1]); };
 const posTags = (name, only, max = 3) => {
   const list = posOf(name).filter(([k]) => !only || k === only);
   if (!list.length) return '';
@@ -1083,10 +1083,11 @@ window.vxPosEdit = (name) => {
   if (!isStaff()) return;
   const n = (sampleData.playerNotes || {})[name] || {}, p = { ...(n.pos || {}) };
   window.__vpDraft = { name, pos: p };
-  const row = (k) => `<div class="vpo-erow"><span>${k}</span><div class="vpo-lv" role="radiogroup" aria-label="${k} 수준">${[[0, '안 함'], [1, '하'], [2, '중'], [3, '상']].map(([v, l]) =>
+  const row = (k) => `<div class="vpo-erow"><span>${k}</span><div class="vpo-lv" role="radiogroup" aria-label="${k} 수준">${[[0, '안 함'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']].map(([v, l]) =>
     `<button type="button" role="radio" aria-checked="${(p[k] || 0) === v}" class="${(p[k] || 0) === v ? 'is-on l' + v : ''}" onclick="window.vxPosSet('${k}', ${v}, this)">${l}</button>`).join('')}</div></div>`;
   modal(`<div class="flex justify-between items-center mb-1"><h3 class="text-base font-black m-0">${lnNo(name) ? lnEsc(lnNo(name)) + "번 " : ""}${lnEsc(name)} · 가능한 포지션</h3><button onclick="window.vxClose()" class="text-gray-400 font-bold text-xl" aria-label="닫기">&times;</button></div>
-    <p class="text-xs v2-mut mt-0 mb-3">여러 개 고를 수 있어요 · 코치와 임원진만 봐요</p>
+    <p class="text-xs v2-mut mt-0 mb-1">여러 개 고를 수 있어요 · 코치와 임원진만 봐요</p>
+    <p class="vpo-scale">수준 <b>1</b> 배우는 중 · <b>2</b> 연습에서 가능 · <b>3</b> 경기 가능 · <b>4</b> 잘함 · <b>5</b> 팀 주력</p>
     <div class="vpo-edit">${POSITIONS.map(row).join('')}</div>
     <label for="vpMemo" class="block text-xs font-bold mt-3 mb-1">메모 (선택)</label>
     <textarea id="vpMemo" rows="2" maxlength="300" placeholder="예: 왼손잡이, 무릎 부상 회복 중" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm">${lnEsc(n.memo || '')}</textarea>
@@ -1099,7 +1100,7 @@ window.vxPosSet = (k, v, el) => {
 };
 window.vxPosSave = async () => {
   const d = window.__vpDraft; if (!d || !isStaff()) return;
-  const pos = {}; POSITIONS.forEach(k => { if (d.pos[k] >= 1 && d.pos[k] <= 3) pos[k] = d.pos[k]; });
+  const pos = {}; POSITIONS.forEach(k => { if (d.pos[k] >= 1 && d.pos[k] <= 5) pos[k] = d.pos[k]; });
   const memo = (document.getElementById('vpMemo') || {}).value || '';
   try {
     if (!Object.keys(pos).length && !memo.trim()) await deleteDoc(doc(db, 'playerNotes', d.name));
