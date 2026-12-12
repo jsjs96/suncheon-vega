@@ -1233,3 +1233,32 @@ html body .vc-link { min-height: 32px; padding: 0 4px; border: 0; background: no
   .vc-plate.is-mini { max-width: none; }
 }
 html.dark body .vpo-lv > button.is-on.l0 { background: #3f3f46; color: #fff; }
+
+/* ===== 훈련 신청 ===== */
+.vr-home { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--vg-line); }
+.vr-home.is-solo { margin-top: 10px; padding-top: 0; border-top: 0; }
+.vr-done { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #16a34a; }
+.vr-cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: #D91920; color: #fff; font-size: 11px; font-weight: 800; font-family: var(--vg-font, inherit); }
+.vr-lab { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 800; color: var(--vg-text); }
+.vr-lab span { margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--vg-faint); }
+.vr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+html body .vr-chips > button { min-height: 38px; padding: 0 13px; border-radius: 19px; border: 1px solid var(--vg-line-2); background: var(--vg-surface); color: var(--vg-text); font-size: 13px; font-weight: 700; cursor: pointer; }
+html body .vr-chips > button.is-on { background: #D91920; border-color: #D91920; color: #fff; }
+.vr-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--vg-surface-2); font-size: 13px; color: var(--vg-muted); }
+.vr-item { padding: 10px 0; border-top: 1px solid var(--vg-line); }
+.vr-lab + .vr-item, .vr-rank + .vr-item, .v2-sub + .vr-item { border-top: 0; padding-top: 2px; }
+.vr-top { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.vr-skill { font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: var(--vg-surface-3); color: var(--vg-text); }
+.vr-like { margin-left: auto; min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--vg-line-2); background: var(--vg-surface); color: var(--vg-text); font-size: 12px; font-weight: 800; cursor: pointer; }
+.vr-like.is-on { background: #0A0A0A; border-color: #0A0A0A; color: #FFB61E; }
+html.dark .vr-like.is-on { background: #FFB61E; border-color: #FFB61E; color: #0A0A0A; }
+.vr-like.is-static { border-color: transparent; background: none; cursor: default; color: var(--vg-faint); }
+.vr-memo { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--vg-muted); }
+.vr-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--vg-faint); }
+.vr-ok { font-size: 12px; color: #16a34a; }
+.vr-rank { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding: 12px; border-radius: 10px; background: var(--vg-surface-2); }
+.vr-rank > div { display: grid; grid-template-columns: 76px 1fr 24px; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.vr-rank b { text-align: right; font-family: var(--vg-display); font-weight: 400; }
+.vr-donel { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; font-size: 11px; color: var(--vg-faint); }
+.vr-donel span { margin-left: auto; }
+.vr-donel .vr-skill { font-size: 11px; opacity: .7; }
