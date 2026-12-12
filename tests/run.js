@@ -350,6 +350,27 @@ const errors = [];
   ok(dimTxt.some(t => t.includes('준회원A')) && dimTxt.some(t => t.includes('한지민')) && !dimTxt.some(t => t.includes('명예B') || t.includes('김민수')), '준회원 · 쉼회원만 흐릿하게 표시');
   await shot(dm, 'associate-dim');
 
+  /* ---------- 코치 탭 (다시 짠 화면) ---------- */
+  const cv = { [ds(2)]: { votes: { '최지상': '참가', '김민수': '참가', '박준영': '불참' }, guests: [{ id: 'g1', name: '게스트철수', by: '최지상', at: 1, status: 'approved' }] } };
+  const co = await open({ name: '코치님', role: 'coach' }, { votes: cv });
+  await co.evaluate(() => window.switchTab('coach')); await co.waitForTimeout(400);
+  ok(await co.locator('.vc-seg [role=tab]').count() === 5, '코치는 작은 탭 5개 (일지 포함)');
+  ok((await co.locator('.vc-plate').textContent()).includes('다음 정기운동') && (await co.locator('[aria-label="참가 예정 명단"]').textContent()).includes('게스트철수'), '운동날: 다음 운동 요약 + 참가 명단(게스트 포함)');
+  await co.evaluate(() => window.vxCoachSub('plan')); await co.waitForTimeout(200);
+  await co.fill('#vxPlanInput', '리시브 집중\n6:6 게임'); await co.evaluate(() => window.vxPlanInput(document.getElementById('vxPlanInput')));
+  await co.evaluate(() => window.vxPlanSave()); await co.waitForTimeout(300);
+  ok(await co.evaluate((d) => (window.__FAKE.trainingPlans || {})[d] && window.__FAKE.trainingPlans[d].text === '리시브 집중\n6:6 게임', ds(2)), '훈련 계획이 운동 날짜로 저장됨');
+  await co.evaluate(() => window.vxCoachSub('players')); await co.waitForTimeout(200);
+  ok(await co.locator('.vc-ptable tbody tr').count() === 4, '선수 현황: 임원진 · 정회원만 (4명)');
+  await co.evaluate(() => window.vxCoachSub('journal')); await co.waitForTimeout(200);
+  ok(await co.locator('[aria-label="회원 일지"]').count() === 1, '코치는 회원 일지 탭');
+  await co.evaluate(() => window.switchTab('home')); await co.waitForTimeout(300);
+  ok((await co.locator('[data-plan-card]').textContent()).includes('리시브 집중'), '홈에 다음 운동 훈련 계획이 보임');
+  const ca = await open({ name: '최지상', role: 'admin' }, { votes: cv });
+  await ca.evaluate(() => window.switchTab('coach')); await ca.waitForTimeout(400);
+  ok(await ca.locator('.vc-seg [role=tab]').count() === 4 && await ca.evaluate(() => { window.vxCoachSub('journal'); return !document.querySelector('[aria-label="회원 일지"]'); }), '임원진은 일지 없이 4개');
+  await shot(co, 'coach-home-plan');
+
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
   console.log(fails ? `\n❌ ${fails}개 실패` : '\n✅ 모두 통과');

@@ -1,5 +1,5 @@
 /* VEGA 정기운동 투표 알림 보내기 (GitHub Actions에서 실행)
-   - 오늘(한국 날짜) 정기운동이 있으면, 아직 투표하지 않은 임원진·정회원 중 '투표 알림'을 켠 기기에만 알림을 보냅니다.
+   - 오늘(한국 날짜) 정기운동이 있으면, 아직 투표하지 않은 임원진·정회원 중 '투표 알림'을 켠 기기에 알림을 보냅니다.
    - 필요한 것: 저장소 Settings → Secrets → FIREBASE_SERVICE_ACCOUNT (Firebase 서비스 계정 키 JSON 전체)
    - 시험 발송: Actions 탭에서 수동 실행할 때 test_name에 이름을 넣으면 그 사람에게만 시험 알림을 보냅니다.
    - [수정] GitHub 예약 실행은 몇 시간씩 늦게 시작될 때가 있어요. 그래서
@@ -7,7 +7,11 @@
        · 한국 시간 오후 12시~6시 사이가 아니거나 운동 시작 30분 전이 지났으면 보내지 않아요 (늦은 밤·다음 날 잘못 보내기 방지).
        · Actions 탭에서 직접 실행하면 시간 제한 없이 바로 보내요.
    - [추가] GitHub 예약 실행이 10시간 넘게 늦어서, 바깥 예약 서비스(cron-job.org)가 매일 정해진 시각에 이 작업을 실행해요.
-       그때는 auto=yes 가 붙어서 오고, 예약 실행과 똑같이 시간 확인 · 하루 한 번만 보내기가 적용돼요. */
+       그때는 auto=yes 가 붙어서 오고, 예약 실행과 똑같이 시간 확인 · 하루 한 번만 보내기가 적용돼요.
+   - [추가] 코치 탭에서 그날 훈련 계획(trainingPlans/{날짜})을 적어 두면
+       · 이미 '참가'를 누른 회원과 코치에게: 훈련 계획 알림
+       · 아직 투표 안 한 임원진·정회원에게: 투표 알림 끝에 훈련 계획 첫 줄을 붙여서
+       한 사람에게 알림은 하나만 가요. */
 import admin from 'firebase-admin';
 
 const APP_URL = 'https://jsjs96.github.io/suncheon-vega/';
@@ -32,11 +36,12 @@ if (!manual && !testName && (kstMin < SEND_FROM || kstMin >= SEND_UNTIL)) {
   process.exit(0);
 }
 
-const [evSnap, voteSnap, memSnap, tokSnap] = await Promise.all([
+const [evSnap, voteSnap, memSnap, tokSnap, planSnap] = await Promise.all([
   db.collection('events').where('date', '==', date).get(),
   db.collection('regularVotes').doc(date).get(),
   db.collection('members').get(),
-  db.collection('pushTokens').get()
+  db.collection('pushTokens').get(),
+  db.collection('trainingPlans').doc(date).get()
 ]);
 const evt = evSnap.docs.map(d => d.data()).find(e => e.type === 'regular');
 if (!evt && !testName) { console.log(`${date}: 정기운동이 없어서 보내지 않아요.`); process.exit(0); }
@@ -62,21 +67,29 @@ if (!testName) {
 
 const votes = (voteSnap.exists && voteSnap.data().votes) || {};
 const attend = Object.values(votes).filter(v => v === '참가').length;
-const targets = testName ? [testName]
-  : memSnap.docs.map(d => d.data()).filter(m => (m.role === 'admin' || m.role === 'member') && !votes[m.name]).map(m => m.name);
-const tokens = tokSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => targets.includes(t.name));
-
+const members = memSnap.docs.map(d => d.data());
+const plan = testName ? '' : String((planSnap.exists && planSnap.data().text) || '').trim();
+const planFirst = plan.split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
+const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+const voteTargets = testName ? [testName]
+  : members.filter(m => (m.role === 'admin' || m.role === 'member') && !votes[m.name]).map(m => m.name);
+const planTargets = plan ? members.filter(m => !voteTargets.includes(m.name) && (votes[m.name] === '참가' || m.role === 'coach')).map(m => m.name) : [];
+const allTokens = tokSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 const time = (evt && evt.time) || '';
-const title = testName ? 'VEGA 알림 시험이에요' : `오늘${time ? ' ' + time : ''} 정기운동, 투표해 주세요`;
-const body = testName ? '이 알림이 보이면 투표 알림이 잘 설정된 거예요.' : `지금 ${attend}명 참가 예정이에요. 참가 · 불참만 눌러 주세요.`;
+const msgFor = (name) => voteTargets.includes(name)
+  ? (testName ? { title: 'VEGA 알림 시험이에요', body: '이 알림이 보이면 투표 알림이 잘 설정된 거예요.', tag: 'vote-' + date }
+    : { title: `오늘${time ? ' ' + time : ''} 정기운동, 투표해 주세요`, body: `지금 ${attend}명 참가 예정이에요. 참가 · 불참만 눌러 주세요.${planFirst ? `\n🏋️ 오늘 훈련: ${cut(planFirst, 40)}` : ''}`, tag: 'vote-' + date })
+  : { title: `오늘${time ? ' ' + time : ''} 정기운동 훈련 계획`, body: cut(plan.replace(/\s*\r?\n\s*/g, ' · '), 150), tag: 'plan-' + date };
+const tokens = allTokens.filter(t => voteTargets.includes(t.name) || planTargets.includes(t.name));
 
-console.log(`${date}: 미투표 ${testName ? '(시험) ' : ''}${targets.length}명, 알림 켠 기기 ${tokens.length}개`);
+console.log(`${date}: 미투표 ${testName ? '(시험) ' : ''}${voteTargets.length}명${plan ? ` · 훈련 계획 받을 사람 ${planTargets.length}명` : ' · 훈련 계획 없음'}, 알림 켠 기기 ${tokens.length}개`);
 let ok = 0, gone = 0, fail = 0;
 for (const t of tokens) {
+  const { title, body, tag } = msgFor(t.name);
   try {
     await admin.messaging().send({
       token: t.token,
-      data: { title, body, url: APP_URL, tag: 'vote-' + date },
+      data: { title, body, url: APP_URL, tag },
       webpush: { headers: { Urgency: 'high', TTL: String(4 * 3600) } }
     });
     ok++;
