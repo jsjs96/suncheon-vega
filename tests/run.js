@@ -373,6 +373,25 @@ const errors = [];
   await ca.evaluate(() => window.switchTab('coach')); await ca.waitForTimeout(400);
   ok(await ca.locator('.vc-seg [role=tab]').count() === 4 && await ca.evaluate(() => { window.vxCoachSub('journal'); return !document.querySelector('[aria-label="회원 일지"]'); }), '임원진은 일지 없이 4개');
   await shot(co, 'coach-home-plan');
+
+  /* 가능한 포지션 · 수준: 코치 · 임원진만 */
+  const ps = await open({ name: '코치님', role: 'coach' }, { votes: cv });
+  await ps.evaluate(() => { window.switchTab('coach'); window.vxCoachSub('players'); }); await ps.waitForTimeout(300);
+  await ps.evaluate(() => window.vxPosEdit('김민수')); await ps.waitForTimeout(150);
+  await ps.click('.vpo-erow:has(span:text-is("세터")) .vpo-lv button:nth-child(4)');
+  await ps.click('.vpo-erow:has(span:text-is("레프트백")) .vpo-lv button:nth-child(2)');
+  await ps.fill('#vpMemo', '왼손잡이'); await ps.evaluate(() => window.vxPosSave()); await ps.waitForTimeout(300);
+  ok(await ps.evaluate(() => { const n = (window.__FAKE.playerNotes || {})['김민수']; return !!n && n.pos['세터'] === 3 && n.pos['레프트백'] === 1 && n.memo === '왼손잡이'; }), '포지션 여러 개 + 수준 + 메모 저장');
+  await ps.evaluate(() => window.vxPlayerPos('세터')); await ps.waitForTimeout(200);
+  ok(await ps.locator('.vc-ptable tbody tr').count() === 1 && (await ps.locator('.vc-ptable').textContent()).includes('세터상'), '선수 탭: 세터로 거르면 그 사람만');
+  const evId = await ps.evaluate((d) => window.__vega.sampleData.events.find(e => e.date === d).id, ds(2));
+  await ps.evaluate((id) => window.openLineupEditor(id), evId); await ps.waitForTimeout(300);
+  await ps.evaluate(() => window.lineupPosFilter('세터')); await ps.waitForTimeout(200);
+  ok(await ps.locator('#lineupRoster .lineup-chip').count() === 1 && (await ps.locator('#lineupRoster .lineup-chip').textContent()).includes('김민수'), '엔트리 명단: 세터로 거르면 할 수 있는 사람만');
+  await ps.evaluate(() => window.closeLineupModal());
+  const pm = await open({ name: '김민수', role: 'member' }, { votes: cv });
+  await pm.evaluate(() => { window.__FAKE.playerNotes = { '김민수': { name: '김민수', pos: { 세터: 3 } } }; }); await pm.waitForTimeout(300);
+  ok(await pm.evaluate(() => Object.keys(window.__vega.sampleData.playerNotes || {}).length === 0 && !document.querySelector('.vpo-tag')), '일반 회원은 포지션 정보를 받지도 보지도 않음');
   for (const [u, label] of [[{ name: '김민수', role: 'member' }, '정회원'], [{ name: '준회원A', role: 'associate' }, '준회원'], [{ name: '한지민', role: 'rest' }, '쉼회원']]) {
     const nm = await open(u, { members: more, votes: cv });
     await nm.evaluate(() => window.switchTab('coach')); await nm.waitForTimeout(300);

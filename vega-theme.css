@@ -1151,3 +1151,38 @@ html body .vc-quick > button.is-line { border-style: dashed; color: #D91920; bor
 .vc-sort { display: flex; gap: 4px; margin-bottom: 10px; }
 html body .vc-sort > button { min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--vg-line); background: transparent; color: var(--vg-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 html body .vc-sort > button.is-on { background: var(--vg-text); border-color: var(--vg-text); color: var(--vg-surface); }
+
+/* ===== 가능한 포지션 · 수준 (코치 · 임원진만) ===== */
+.vpo-tags { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: 2px; }
+.vpo-tag { font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 4px; border: 1px solid var(--vg-line-2); color: var(--vg-muted); white-space: nowrap; }
+.vpo-tag b { margin-left: 2px; font-weight: 900; }
+.vpo-tag.l3 { background: #0A0A0A; border-color: #0A0A0A; color: #fff; }
+.vpo-tag.l3 b { color: #FFB61E; }
+.vpo-tag.l2 { border-color: var(--vg-text); color: var(--vg-text); }
+.vpo-tag.l1 { border-style: dashed; color: var(--vg-faint); }
+html.dark .vpo-tag.l3 { background: #f4f4f5; border-color: #f4f4f5; color: #0A0A0A; }
+html.dark .vpo-tag.l3 b { color: #b45309; }
+.vpo-more { font-style: normal; font-size: 10px; color: var(--vg-faint); align-self: center; }
+.vpo-filter { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 8px; scrollbar-width: none; }
+.vpo-filter::-webkit-scrollbar { display: none; }
+html body .vpo-filter > button { flex: 0 0 auto; min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--vg-line); background: var(--vg-surface); color: var(--vg-text); font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .vpo-filter > button small { font-size: 10px; color: var(--vg-faint); }
+html body .vpo-filter > button.is-on { background: #D91920; border-color: #D91920; color: #fff; }
+html body .vpo-filter > button.is-on small { color: #fecaca; }
+.vpo-hint { margin: 0 0 8px; font-size: 12px; color: var(--vg-faint); }
+html body .vpo-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vpo-name .vpo-tags { margin-left: 0; }
+.vpo-none { font-size: 10px; font-weight: 700; color: #D91920; }
+.vpo-edit { display: flex; flex-direction: column; }
+.vpo-erow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--vg-line); }
+.vpo-erow:first-child { border-top: 0; }
+.vpo-erow > span { font-size: 14px; font-weight: 800; }
+.vpo-lv { display: flex; gap: 3px; background: var(--vg-surface-3); padding: 3px; border-radius: 9px; }
+html body .vpo-lv > button { min-width: 44px; min-height: 34px; border: 0; border-radius: 7px; background: transparent; color: var(--vg-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .vpo-lv > button.is-on { background: var(--vg-surface); color: var(--vg-text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+html body .vpo-lv > button.is-on.l3 { background: #0A0A0A; color: #FFB61E; }
+html body .vpo-lv > button.is-on.l2 { background: #3f3f46; color: #fff; }
+html body .vpo-lv > button.is-on.l1 { background: #a1a1aa; color: #fff; }
+.v2-lchip .vpo-tags { margin-left: 0; }
+#lineupRoster .vpo-filter { margin-top: 10px; }
+.vpo-memo { font-size: 11px; font-weight: 500; color: var(--vg-faint); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

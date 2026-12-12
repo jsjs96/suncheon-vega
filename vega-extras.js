@@ -118,6 +118,17 @@ function lnMatch(name, q) {
 /* [추가] 배번: 회원 명단의 number (임원진이 회원 수정에서 입력) */
 const lnNo = (name) => { const m = sampleData.members.find(x => x.name === name); return m && m.number !== undefined && m.number !== null && String(m.number).trim() !== '' ? String(m.number).trim() : ''; };
 const lnNoTag = (name) => { const n = lnNo(name); return n ? `<b class="no">${lnEsc(n)}</b>` : ''; };
+/* [추가] 가능한 포지션 · 수준 (코치 · 임원진만 불러오고 보여요): playerNotes/{이름} = { name, pos: { 세터: 3, ... }, memo } · 수준 3 상 / 2 중 / 1 하 */
+const POSITIONS = ['세터', '레프트', '라이트', '속공', '앞차', '백차', '센터백', '라이트백', '레프트백'];
+const LEVELS = { 3: '상', 2: '중', 1: '하' };
+sampleData.playerNotes = sampleData.playerNotes || {};
+const posOf = (name) => { const p = ((sampleData.playerNotes || {})[name] || {}).pos || {}; return POSITIONS.filter(k => p[k] >= 1 && p[k] <= 3).map(k => [k, p[k]]).sort((a, b) => b[1] - a[1]); };
+const posTags = (name, only, max = 3) => {
+  const list = posOf(name).filter(([k]) => !only || k === only);
+  if (!list.length) return '';
+  const more = list.length > max ? `<i class="vpo-more">+${list.length - max}</i>` : '';
+  return `<span class="vpo-tags">${list.slice(0, max).map(([k, l]) => `<i class="vpo-tag l${l}">${k}<b>${LEVELS[l]}</b></i>`).join('')}${more}</span>`;
+};
 /* [추가] 서브 순서: 코트에 있는 선수만, 순서대로 */
 const lnServe = (L) => (L.serveOrder || []).filter(n => (L.placed || []).some(p => p.name === n));
 const LN_SLOTS = [[20, 22], [50, 22], [80, 22], [20, 52], [50, 52], [80, 52], [20, 80], [50, 80], [80, 80]];
@@ -143,6 +154,7 @@ function lineupSearchHTML(L) {
       ${!exact && !lnIsCho(q) && !/^\d+$/.test(q) ? `<button type="button" class="add" onclick="window.addLineupGuest(true)"><span>"${lnEsc(q)}" 게스트로 추가</span><small>명단에 없는 사람</small></button>` : ''}
     </div>`;
 }
+window.lineupPosFilter = (k) => { if (!lineupDraft) return; syncLineupInputs(); lineupDraft._pos = k; renderLineupEditor(); };
 window.lineupSearch = (el) => {
   if (!lineupDraft) return;
   lineupDraft._q = el.value;
@@ -380,17 +392,21 @@ function renderLineupEditor() {
   const { votes, list } = getLineupCandidates(L);
   const hasVotes = !!votes;
   const onlyAttend = hasVotes && L._onlyAttend !== false;
-  const shown = onlyAttend ? list.filter(n => (votes[n] === '참가') || (L.guests || []).includes(n)) : list;
+  let shown = onlyAttend ? list.filter(n => (votes[n] === '참가') || (L.guests || []).includes(n)) : list;
+  const pf = L._pos && POSITIONS.includes(L._pos) ? L._pos : '';
+  const lvl = (n) => (posOf(n).find(([k]) => k === pf) || [0, 0])[1];
+  if (pf) shown = shown.filter(n => lvl(n) > 0).sort((a, b) => lvl(b) - lvl(a));
+  const anyPos = Object.keys(sampleData.playerNotes || {}).length > 0;
   const published = L.status === 'published';
   const d = new Date(L.date + 'T00:00:00');
 
   const rosterChips = shown.length === 0
-    ? '<p class="text-xs v2-mut py-2 m-0">표시할 인원이 없습니다.</p>'
+    ? `<p class="text-xs v2-mut py-2 m-0">${pf ? `${pf}를 할 수 있는 사람이 ${onlyAttend ? '참가자 중에 ' : ''}없어요.` : '표시할 인원이 없습니다.'}</p>`
     : shown.map(n => {
         const isGuest = (L.guests || []).includes(n);
         const st = hasVotes ? votes[n] : null;
         return `<span class="inline-flex items-center gap-0.5">
-          <span data-name="${lnEsc(n)}" data-from="roster" class="lineup-chip v2-lchip" style="touch-action:none;">${lnNoTag(n)}${lnEsc(n)}${st === '참가' ? '<i class="dot" aria-label="참가 투표"></i>' : ''}${isGuest ? '<b class="g">게스트</b>' : ''}</span>
+          <span data-name="${lnEsc(n)}" data-from="roster" class="lineup-chip v2-lchip" style="touch-action:none;">${lnNoTag(n)}${lnEsc(n)}${st === '참가' ? '<i class="dot" aria-label="참가 투표"></i>' : ''}${isGuest ? '<b class="g">게스트</b>' : ''}${posTags(n, pf, 2)}</span>
           ${isGuest ? `<button type="button" onclick="window.removeLineupGuest('${vxJ(n)}')" class="v2-lx" aria-label="${lnEsc(n)} 게스트 빼기">✕</button>` : ''}
         </span>`;
       }).join('');
@@ -441,7 +457,8 @@ function renderLineupEditor() {
           <input id="lineupGuestInput" type="text" value="${lnEsc(L._q || '')}" oninput="window.lineupSearch(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();const b=document.querySelector('#lineupSearchHits button');if(b)b.click();}" placeholder="이름 · 초성(ㅎㄱㄷ) · 배번" autocomplete="off" />
         </div>
         <div id="lineupSearchHits">${lineupSearchHTML(L)}</div>
-        <p class="text-xs v2-mut mt-3 mb-1.5">${hasVotes ? (onlyAttend ? '참가 투표한 사람과 게스트' : '전체 명단') + ' · 빨간 점은 참가 투표' : '전체 명단'} · 코트로 끌어다 놓으세요</p>
+        ${anyPos ? `<div class="vpo-filter" data-noswipe role="group" aria-label="포지션으로 보기"><button type="button" class="${pf ? '' : 'is-on'}" aria-pressed="${!pf}" onclick="window.lineupPosFilter('')">전체</button>${POSITIONS.map(k => `<button type="button" class="${pf === k ? 'is-on' : ''}" aria-pressed="${pf === k}" onclick="window.lineupPosFilter('${k}')">${k}</button>`).join('')}</div>` : ''}
+        <p class="text-xs v2-mut mt-3 mb-1.5">${hasVotes ? (onlyAttend ? '참가 투표한 사람과 게스트' : '전체 명단') + ' · 빨간 점은 참가 투표' : '전체 명단'}${pf ? ` · ${pf} 수준 높은 순` : ''} · 코트로 끌어다 놓으세요</p>
         <div class="flex flex-wrap gap-1.5">${rosterChips}</div>
       </div>
         </div>
@@ -1035,6 +1052,7 @@ const planText = (d) => (((sampleData.plans || {})[d] || {}).text || '').trim();
 const upcomingRegular = () => sampleData.events.filter(e => e.type === 'regular' && !isEventPast(e)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
 const dayLabel = (d) => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth() + 1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`; };
 const coachTabs = () => [['day', '운동날'], ['plan', '훈련'], ['entry', '엔트리'], ['players', '선수'], ...(isCoach() ? [['journal', '일지']] : [])];
+let playerPos = '';
 let coachSub = sessionStorage.getItem('vxCoachSub') || 'day', planDate = null, planDrafts = {}, coachNoShow = false, coachPlayersAll = false, planHistN = 5, playerSort = 'rate';
 const planDirty = (d) => d && planDrafts[d] !== undefined && String(planDrafts[d]).trim() !== planText(d);
 const PLAN_QUICK = ['몸풀기', '패스', ...TAGS, '6:6 게임', '10분', '20분'];
@@ -1059,6 +1077,35 @@ window.vxPlanLine = () => {
   const t = document.getElementById('vxPlanInput'); if (!t) return;
   const v = t.value.replace(/\s+$/, ''), n = (v.match(/^\d+\./gm) || []).length + 1;
   t.value = (v ? v + '\n' : '') + n + '. '; t.focus(); t.setSelectionRange(t.value.length, t.value.length); window.vxPlanInput(t);
+};
+window.vxPlayerPos = (k) => { playerPos = k; renderCoach(document.getElementById('app')); };
+window.vxPosEdit = (name) => {
+  if (!isStaff()) return;
+  const n = (sampleData.playerNotes || {})[name] || {}, p = { ...(n.pos || {}) };
+  window.__vpDraft = { name, pos: p };
+  const row = (k) => `<div class="vpo-erow"><span>${k}</span><div class="vpo-lv" role="radiogroup" aria-label="${k} 수준">${[[0, '안 함'], [1, '하'], [2, '중'], [3, '상']].map(([v, l]) =>
+    `<button type="button" role="radio" aria-checked="${(p[k] || 0) === v}" class="${(p[k] || 0) === v ? 'is-on l' + v : ''}" onclick="window.vxPosSet('${k}', ${v}, this)">${l}</button>`).join('')}</div></div>`;
+  modal(`<div class="flex justify-between items-center mb-1"><h3 class="text-base font-black m-0">${lnNo(name) ? lnEsc(lnNo(name)) + "번 " : ""}${lnEsc(name)} · 가능한 포지션</h3><button onclick="window.vxClose()" class="text-gray-400 font-bold text-xl" aria-label="닫기">&times;</button></div>
+    <p class="text-xs v2-mut mt-0 mb-3">여러 개 고를 수 있어요 · 코치와 임원진만 봐요</p>
+    <div class="vpo-edit">${POSITIONS.map(row).join('')}</div>
+    <label for="vpMemo" class="block text-xs font-bold mt-3 mb-1">메모 (선택)</label>
+    <textarea id="vpMemo" rows="2" maxlength="300" placeholder="예: 왼손잡이, 무릎 부상 회복 중" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm">${lnEsc(n.memo || '')}</textarea>
+    <div class="flex gap-2 mt-3"><button onclick="window.vxClose()" class="v2-btn w-1/2">닫기</button><button onclick="window.vxPosSave()" class="v2-btn is-ink w-1/2">저장</button></div>`);
+};
+window.vxPosSet = (k, v, el) => {
+  const d = window.__vpDraft; if (!d) return;
+  if (v) d.pos[k] = v; else delete d.pos[k];
+  el.parentElement.querySelectorAll('button').forEach((b, i) => { const on = i === v; b.className = on ? 'is-on l' + i : ''; b.setAttribute('aria-checked', on); });
+};
+window.vxPosSave = async () => {
+  const d = window.__vpDraft; if (!d || !isStaff()) return;
+  const pos = {}; POSITIONS.forEach(k => { if (d.pos[k] >= 1 && d.pos[k] <= 3) pos[k] = d.pos[k]; });
+  const memo = (document.getElementById('vpMemo') || {}).value || '';
+  try {
+    if (!Object.keys(pos).length && !memo.trim()) await deleteDoc(doc(db, 'playerNotes', d.name));
+    else await setDoc(doc(db, 'playerNotes', d.name), { name: d.name, pos, memo: memo.trim().slice(0, 300), by: U().name, updatedAt: serverTimestamp() });
+    window.__vpDraft = null; window.vxClose(); showToast(`${d.name} 포지션을 저장했어요`);
+  } catch (e) { alert('저장 중 오류가 발생했습니다.'); }
 };
 window.vxPlayerSort = (k) => { playerSort = k; renderCoach(document.getElementById('app')); };
 window.vxCopyUndecided = async () => {
@@ -1216,24 +1263,29 @@ function renderCoach(app) {
   }
 
   if (coachSub === 'players') {
-    const { rows, past, total } = coachPlayers();
+    let { rows, past, total } = coachPlayers();
+    const plv = (n) => (posOf(n).find(([k]) => k === playerPos) || [0, 0])[1];
+    const noPos = rows.filter(r => !posOf(r.name).length).length;
     if (playerSort === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     if (playerSort === 'starts') rows.sort((a, b) => (b.starts - a.starts) || ((b.rate ?? -1) - (a.rate ?? -1)));
     const rated = rows.filter(r => r.rate !== null), avg = rated.length ? Math.round(rated.reduce((t, r) => t + r.rate, 0) / rated.length) : null;
     const sorts = [['rate', '출석률순'], ['starts', '선발순'], ['name', '이름순']];
-    const shown = coachPlayersAll ? rows : rows.slice(0, 10);
+    if (playerPos) rows = rows.filter(r => plv(r.name) > 0).sort((a, b) => (plv(b.name) - plv(a.name)) || ((b.rate ?? -1) - (a.rate ?? -1)));
+    const shown = coachPlayersAll || playerPos ? rows : rows.slice(0, 10);
     const dot = { yes: ['is-yes', '참가'], no: ['is-no', '불참'], none: ['is-none', '투표 안 함'], na: ['is-na', '가입 전'] };
     body = card('선수 현황', '<span>📊</span> 선수 현황', `임원진 · 정회원만 집계 · 선발은 공개된 엔트리 기준`,
       rows.length ? `<div class="vc-mini" style="margin-bottom:10px"><div><b>${avg === null ? '-' : avg + '%'}</b><span>팀 평균 출석률</span></div><div><b>${total}</b><span>지난 정기운동</span></div><div><b class="${rated.filter(r => r.rate < 50).length ? 'is-amber' : ''}">${rated.filter(r => r.rate < 50).length}</b><span>출석 50% 미만</span></div></div>
-        <div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>
+        <div class="vpo-filter" data-noswipe role="group" aria-label="포지션으로 보기"><button type="button" class="${playerPos ? '' : 'is-on'}" aria-pressed="${!playerPos}" onclick="window.vxPlayerPos('')">전체</button>${POSITIONS.map(k => { const c = rows.filter(r => posOf(r.name).some(([x]) => x === k)).length; return `<button type="button" class="${playerPos === k ? 'is-on' : ''}" aria-pressed="${playerPos === k}" onclick="window.vxPlayerPos('${k}')">${k}${c ? ` <small>${c}</small>` : ''}</button>`; }).join('')}</div>
+        ${noPos && !playerPos ? `<p class="vpo-hint">이름을 누르면 가능한 포지션과 수준을 적을 수 있어요 · 아직 안 적은 사람 ${noPos}명</p>` : ''}
+        ${playerPos ? `<p class="vpo-hint">${playerPos}를 할 수 있는 사람 ${rows.length}명 · 수준 높은 순</p>` : `<div class="vc-sort" role="group" aria-label="정렬">${sorts.map(([k, l]) => `<button type="button" class="${playerSort === k ? 'is-on' : ''}" aria-pressed="${playerSort === k}" onclick="window.vxPlayerSort('${k}')">${l}</button>`).join('')}</div>`}
         <div class="vc-legend"><span><i class="vc-dot is-yes"></i>참가</span><span><i class="vc-dot is-no"></i>불참</span><span><i class="vc-dot is-none"></i>투표 안 함</span><span class="v2-mut">최근 ${past.length}번 · 왼쪽이 오래된 것</span></div>
         <table class="vc-ptable"><thead><tr><th scope="col">이름</th><th scope="col">출석률</th><th scope="col">최근 운동</th><th scope="col" style="text-align:right">선발</th></tr></thead><tbody>
-        ${shown.map(r => `<tr><td><b>${lnNoTag(r.name)}${lnEsc(r.name)}</b></td>
+        ${shown.map(r => `<tr><td><button type="button" class="vpo-name" onclick="window.vxPosEdit('${vxJ(r.name)}')" aria-label="${lnEsc(r.name)} 포지션 적기"><b>${lnNoTag(r.name)}${lnEsc(r.name)}</b>${posTags(r.name, playerPos) || '<span class="vpo-none">+ 포지션</span>'}${((sampleData.playerNotes || {})[r.name] || {}).memo ? `<span class="vpo-memo">${lnEsc(sampleData.playerNotes[r.name].memo)}</span>` : ''}</button></td>
           <td><span class="vc-rate ${r.rate === null ? 'v2-mut' : r.rate < 50 ? 'is-low' : ''}">${r.rate === null ? '-' : r.rate + '%'}</span></td>
           <td><span class="vc-dots">${r.recent.map(s => `<i class="vc-dot ${dot[s][0]}" title="${dot[s][1]}"></i>`).join('')}</span><span class="sr-only">${r.recent.map(s => dot[s][1]).join(', ')}</span></td>
           <td style="text-align:right">${r.starts ? r.starts + '번' : '-'}</td></tr>`).join('')}
         </tbody></table>
-        ${rows.length > 10 ? `<button type="button" class="v2-btn w-full mt-3" onclick="window.vxCoachPlayersAll()">${coachPlayersAll ? '접기' : `전체 ${rows.length}명 보기`}</button>` : ''}`
+        ${!playerPos && rows.length > 10 ? `<button type="button" class="v2-btn w-full mt-3" onclick="window.vxCoachPlayersAll()">${coachPlayersAll ? '접기' : `전체 ${rows.length}명 보기`}</button>` : ''}`
       : '<p class="text-sm v2-mut m-0">집계할 회원이 없어요.</p>');
   }
 
@@ -1389,6 +1441,7 @@ function syncNav() {
   bindJournals();
   bindLineups();
   bindPlans();
+  bindPlayerNotes();
   bindStatus();
   reportStatus(false);
   const nav = document.querySelector('nav');
@@ -1429,6 +1482,17 @@ function bindJournals() {
   if (u.role === 'coach') jUnsubs.push(onSnapshot(query(col, where('sharedWithCoach', '==', true)), (s) => { parts.shared = s.docs.map((d) => ({ id: d.id, ...d.data() })); merge(); }));
 }
 bindJournals();
+/* 가능한 포지션 · 수준: 코치 · 임원진만 불러와요 (다른 회원에게는 보내지도 않음) */
+let pnUnsub = null, pnKey = null;
+function bindPlayerNotes() {
+  const key = isStaff() ? 'staff' : '';
+  if (key === pnKey) return;
+  pnKey = key;
+  if (pnUnsub) { pnUnsub(); pnUnsub = null; }
+  sampleData.playerNotes = {};
+  if (!key) return;
+  pnUnsub = onSnapshot(collection(db, 'playerNotes'), (s) => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); sampleData.playerNotes = o; paint(); if (lineupDraft) renderLineupEditor(); }, () => {});
+}
 /* 훈련 계획: 임원진·코치는 지난 반년치(지난 계획 가져오기용), 그 외는 오늘부터 앞으로만 + 예전 한 칸짜리(current) */
 let plUnsub = null, plKey = null;
 function bindPlans() {
