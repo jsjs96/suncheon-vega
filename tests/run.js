@@ -417,6 +417,26 @@ const errors = [];
     ok(await nm.locator('#nav-coach').count() === 0 && await nm.locator('.vc-seg').count() === 0 && (await nm.evaluate((d) => JSON.stringify((window.__FAKE.trainingPlans || {})[d] || null), ds(2))) === before, label + '에게는 코치 탭이 없고 훈련 계획도 못 바꿈');
   }
 
+  /* ---------- 로그인 유지: 휴대폰이 저장값을 지워도 다시 살아남 ---------- */
+  const lg = await open(null);
+  await lg.evaluate(() => { document.cookie = 'vega_user=' + encodeURIComponent(JSON.stringify({ name: '김민수', role: 'member' })) + '; path=/'; });
+  await lg.reload({ waitUntil: 'domcontentloaded' }); await lg.waitForTimeout(2000);
+  ok(await lg.evaluate(() => (window.__vega.user() || {}).name === '김민수' && JSON.parse(localStorage.getItem('vega_user')).name === '김민수'), '저장값이 지워져도 쿠키로 로그인 되살림');
+  await lg.evaluate(() => { localStorage.removeItem('vega_user'); document.cookie = 'vega_user=; max-age=0; path=/'; });
+  await lg.reload({ waitUntil: 'domcontentloaded' }); await lg.waitForTimeout(2000);
+  ok(await lg.evaluate(() => (window.__vega.user() || {}).name === '김민수' && document.cookie.includes('vega_user')), '저장값·쿠키가 다 지워져도 IndexedDB로 로그인 되살림');
+  /* 투표 알림 켜짐 표시도 지워졌을 때 되살아남 */
+  await lg.evaluate(() => { document.cookie = 'vxPush=1; path=/'; localStorage.removeItem('vxPush'); });
+  await lg.reload({ waitUntil: 'domcontentloaded' }); await lg.waitForTimeout(2000);
+  ok(await lg.evaluate(() => localStorage.getItem('vxPush') === '1'), '알림 켜짐 표시가 지워져도 쿠키로 되살림');
+  await lg.evaluate(() => { localStorage.removeItem('vxPush'); document.cookie = 'vxPush=; max-age=0; path=/'; });
+  await lg.reload({ waitUntil: 'domcontentloaded' }); await lg.waitForTimeout(2000);
+  ok(await lg.evaluate(() => localStorage.getItem('vxPush') === '1' && document.cookie.includes('vxPush=1')), '알림 켜짐 표시가 다 지워져도 IndexedDB로 되살림');
+  await lg.evaluate(() => { window.handleLogout(); }); await lg.waitForTimeout(300);
+  await lg.click('.vxd .is-ok', { timeout: 5000 }); await lg.waitForTimeout(300);
+  await lg.reload({ waitUntil: 'domcontentloaded' }); await lg.waitForTimeout(2000);
+  ok(await lg.evaluate(() => !window.__vega.user() && !document.cookie.includes('vega_user') && !localStorage.getItem('vega_user')), '로그아웃하면 세 곳 모두 지워져서 다시 로그인 안 됨');
+
   ok(errors.length === 0, '화면 오류 없음' + (errors.length ? '\n   ' + errors.join('\n   ') : ''));
   await browser.close();
   console.log(fails ? `\n❌ ${fails}개 실패` : '\n✅ 모두 통과');

@@ -6,7 +6,7 @@
   <link rel="manifest" href="manifest.json">
   <!-- ★ 앱 버전: 파일을 고쳐 올릴 때마다 이 숫자 하나만 올려 주세요 (index.html도 함께 올리기).
        CSS·JS 파일 주소와 서비스 워커(sw.js)가 모두 이 숫자를 따라가요. -->
-  <script>window.VEGA_V = '47';
+  <script>window.VEGA_V = '48';
     /* 화면 버튼(onclick)에 이름·글 같은 값을 넣을 때 꼭 이걸로 감싸요. 따옴표 등이 들어 있어도 코드로 실행되지 않게 막아 줘요. */
     window.vxJ = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');</script>
   <!-- [개선] 앱 디자인에 맞춘 알림·확인·입력 창 (휴대폰 기본 창 대신).
@@ -290,6 +290,15 @@
           <input type="checkbox" id="rememberMe" class="w-4 h-4 text-indigo-900 border-gray-300 rounded focus:ring-indigo-600" checked>
           <label for="rememberMe" class="ml-2 block text-xs font-bold text-gray-700">자동 로그인 (로그인 상태 유지)</label>
         </div>
+        <p id="vxLoginKeepTip" class="hidden text-[11px] leading-snug text-gray-500 -mt-1"></p>
+        <script>(function(){try{
+          /* 아이폰 사파리·카카오톡 안에서 열면, 7일 정도 안 쓰면 휴대폰이 로그인 정보를 지워요. 홈 화면 앱은 유지돼요. */
+          var ua=navigator.userAgent, sa=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+          var ios=/iphone|ipad|ipod/i.test(ua), kakao=/KAKAOTALK/i.test(ua), el=document.getElementById('vxLoginKeepTip');
+          if(sa||!el||!(ios||kakao))return;
+          el.innerHTML=kakao?'💡 카카오톡 안에서 열면 로그인이 자주 풀려요. 오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b> 후 <b>홈 화면에 추가</b>해서 쓰시면 로그인이 계속 유지돼요.':'💡 사파리에서 열면 오래 안 쓸 때 로그인이 풀릴 수 있어요. <b>공유 버튼(□↑) → 홈 화면에 추가</b>해서 앱으로 쓰시면 계속 유지돼요.';
+          el.classList.remove('hidden');
+        }catch(e){}})();</script>
         <button type="submit" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-3 rounded-xl transition shadow-md text-xs sm:text-sm">로그인</button>
       </form>
     </div>
@@ -619,7 +628,44 @@
     try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
     catch (e) { db = getFirestore(app); }
 
-    let currentUser = JSON.parse(localStorage.getItem('vega_user')) || JSON.parse(sessionStorage.getItem('vega_user')) || null;
+    /* [수정] 오래 안 쓰면 로그인이 풀리던 문제: 휴대폰 브라우저가 공간 정리 등으로 저장값(localStorage)을 지울 때가 있어요.
+       '자동 로그인'이면 로그인 정보를 세 곳(localStorage · 쿠키 · IndexedDB)에 같이 저장하고, 하나라도 남아 있으면 되살려요.
+       앱을 열 때마다 다시 저장해서 쿠키 기한(400일)도 늘어나요. 로그아웃하면 세 곳 모두 지워요. */
+    const LOGIN_KEY = 'vega_user';
+    const LOGIN_PATH = location.pathname.replace(/[^/]*$/, '') || '/';
+    const parseUser = (v) => { try { const u = typeof v === 'string' ? JSON.parse(v) : v; return u && u.name ? { name: String(u.name), role: u.role || 'member' } : null; } catch (e) { return null; } };
+    const loginIdb = (mode, fn) => new Promise((res) => {
+      setTimeout(() => res(null), 1500);
+      try {
+        const rq = indexedDB.open('vega-login', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+        rq.onerror = () => res(null);
+        rq.onsuccess = () => {
+          try { const t = rq.result.transaction('kv', mode); const r = fn(t.objectStore('kv')); t.oncomplete = () => { res(r ? r.result : null); rq.result.close(); }; t.onerror = t.onabort = () => res(null); }
+          catch (e) { res(null); }
+        };
+      } catch (e) { res(null); }
+    });
+    const readLoginCookie = () => { try { const m = document.cookie.match(/(?:^|;\s*)vega_user=([^;]*)/); return m ? parseUser(decodeURIComponent(m[1])) : null; } catch (e) { return null; } };
+    function rememberLogin(u) {
+      const v = JSON.stringify({ name: u.name, role: u.role });
+      try { localStorage.setItem(LOGIN_KEY, v); sessionStorage.removeItem(LOGIN_KEY); } catch (e) {}
+      try { document.cookie = `${LOGIN_KEY}=${encodeURIComponent(v)}; max-age=${400 * 86400}; path=${LOGIN_PATH}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch (e) {}
+      loginIdb('readwrite', (st) => st.put(v, LOGIN_KEY));
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}   /* 안드로이드: 공간이 모자라도 지우지 말아 달라고 요청 */
+    }
+    function forgetLogin() {
+      try { localStorage.removeItem(LOGIN_KEY); sessionStorage.removeItem(LOGIN_KEY); } catch (e) {}
+      try { document.cookie = `${LOGIN_KEY}=; max-age=0; path=${LOGIN_PATH}`; } catch (e) {}
+      loginIdb('readwrite', (st) => st.delete(LOGIN_KEY));
+    }
+    /* 로그인 정보가 바뀌었을 때(역할 변경 등) 원래 저장 방식 그대로 다시 저장 */
+    function storeLogin(u) {
+      if (sessionStorage.getItem(LOGIN_KEY) && !localStorage.getItem(LOGIN_KEY)) sessionStorage.setItem(LOGIN_KEY, JSON.stringify(u));
+      else rememberLogin(u);
+    }
+    let currentUser = parseUser(localStorage.getItem(LOGIN_KEY)) || parseUser(sessionStorage.getItem(LOGIN_KEY)) || readLoginCookie();
+    if (currentUser && !sessionStorage.getItem(LOGIN_KEY)) rememberLogin(currentUser);   /* 지워진 곳이 있으면 다시 채우고 기한 연장 */
     let isMustChangePassword = false;
 
     let currentTab = 'home';
@@ -1859,8 +1905,7 @@
           const updatedSelf = sampleData.members.find(m => m.name === currentUser.name);
           if (updatedSelf) {
             currentUser.role = updatedSelf.role;
-            if (localStorage.getItem('vega_user')) localStorage.setItem('vega_user', JSON.stringify(currentUser));
-            else sessionStorage.setItem('vega_user', JSON.stringify(currentUser));
+            storeLogin(currentUser);
           }
         }
         syncUserListeners();
@@ -2346,11 +2391,10 @@
       currentUser = { name: name, role: role };
       
       if (remember) {
-        localStorage.setItem('vega_user', JSON.stringify(currentUser));
-        sessionStorage.removeItem('vega_user');
+        rememberLogin(currentUser);
       } else {
-        sessionStorage.setItem('vega_user', JSON.stringify(currentUser));
-        localStorage.removeItem('vega_user');
+        forgetLogin();
+        sessionStorage.setItem(LOGIN_KEY, JSON.stringify(currentUser));
       }
 
       window.closeLoginModal();
@@ -2367,8 +2411,7 @@
 
     window.handleLogout = async () => {
       if(await vxConfirm("로그아웃 하시겠습니까?")) {
-        localStorage.removeItem('vega_user');
-        sessionStorage.removeItem('vega_user');
+        forgetLogin();
         currentUser = null;
         memberPw = {}; memberPwLoaded = false;
         renderHeader();
@@ -4597,6 +4640,14 @@
     /* [수정] 순서대로 불러와서 '나의 정보' 카드 순서가 매번 같도록 */
     const VV = window.VEGA_V;
     import(`./vega-extras.js?v=${VV}`).catch(e => console.error(e)).finally(() => import(`./vega-more.js?v=${VV}`).catch(e => console.error(e)).finally(() => import(`./vega-polls.js?v=${VV}`)));
+    /* [수정] localStorage·쿠키가 모두 지워졌어도 IndexedDB에 로그인 정보가 남아 있으면 되살려요 */
+    if (!currentUser) loginIdb('readonly', (st) => st.get(LOGIN_KEY)).then((v) => {
+      const u = parseUser(v);
+      if (!u || currentUser) return;
+      currentUser = u; rememberLogin(u);
+      window.closeLoginModal && window.closeLoginModal();
+      renderHeader(); syncUserListeners(); refreshCurrentTab();
+    });
   </script>
   <script>
     /* PWA: 서비스 워커 등록 + 설치 버튼용 이벤트 보관 */
