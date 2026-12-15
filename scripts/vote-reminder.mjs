@@ -3,8 +3,8 @@
    - 필요한 것: 저장소 Settings → Secrets → FIREBASE_SERVICE_ACCOUNT (Firebase 서비스 계정 키 JSON 전체)
    - 시험 발송: Actions 탭에서 수동 실행할 때 test_name에 이름을 넣으면 그 사람에게만 시험 알림을 보냅니다.
    - [수정] GitHub 예약 실행은 몇 시간씩 늦게 시작될 때가 있어요. 그래서
-       · 오후 1시~4시 사이에 여러 번 실행되게 예약하고, 그날 처음 도착한 실행만 보내요 (meta/voteReminder에 보낸 날짜 기록).
-       · 한국 시간 오후 12시~6시 사이가 아니거나 운동 시작 30분 전이 지났으면 보내지 않아요 (늦은 밤·다음 날 잘못 보내기 방지).
+       · 오후 3시 20분~4시 20분 사이에 여러 번 실행되게 예약하고, 그날 처음 도착한 실행만 보내요 (meta/voteReminder에 보낸 날짜 기록).
+       · GitHub 예약은 한국 시간 오후 3시 20분~6시 사이가 아니거나 운동 시작 30분 전이 지났으면 보내지 않아요 (늦은 밤·다음 날 잘못 보내기 방지).
        · Actions 탭에서 직접 실행하면 시간 제한 없이 바로 보내요.
    - [추가] GitHub 예약 실행이 10시간 넘게 늦어서, 바깥 예약 서비스(cron-job.org)가 매일 정해진 시각에 이 작업을 실행해요.
        그때는 auto=yes 가 붙어서 오고, 예약 실행과 똑같이 시간 확인 · 하루 한 번만 보내기가 적용돼요.
@@ -30,9 +30,12 @@ const testName = (process.env.TEST_NAME || '').trim();
 const auto = (process.env.AUTO_RUN || '').trim().toLowerCase() === 'yes';   /* 바깥 예약 서비스가 보낸 실행 */
 const manual = !auto && (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || !!(process.env.FORCE_DATE || '').trim());
 console.log(`실행 방식: ${auto ? '바깥 예약 (cron-job.org)' : manual ? '직접 실행' : 'GitHub 예약'} · 한국 시간 ${kstToday} ${String(Math.floor(kstMin / 60)).padStart(2, '0')}:${String(kstMin % 60).padStart(2, '0')}`);
-const SEND_FROM = 12 * 60, SEND_UNTIL = 18 * 60, BEFORE_START = 30;
+/* [수정] GitHub 예약은 예비용이라 오후 3시 20분부터만 보내요.
+   예전엔 낮 12시부터 보낼 수 있어서, GitHub 예약이 엉뚱하게 12시 27분에 먼저 보내 버리고
+   3시 정식 실행(cron-job.org)은 '이미 보냄'으로 건너뛴 날이 있었어요 (2026-12-15). */
+const SEND_FROM = auto ? 12 * 60 : 15 * 60 + 20, SEND_UNTIL = 18 * 60, BEFORE_START = 30;
 if (!manual && !testName && (kstMin < SEND_FROM || kstMin >= SEND_UNTIL)) {
-  console.log(`지금 한국 시간 ${hm(kstMin)}: 보내는 시간(${hm(SEND_FROM)}~${hm(SEND_UNTIL)})이 아니라서 보내지 않아요. (예약 실행이 늦게 시작됨)`);
+  console.log(`지금 한국 시간 ${hm(kstMin)}: 보내는 시간(${hm(SEND_FROM)}~${hm(SEND_UNTIL)})이 아니라서 보내지 않아요.${auto ? '' : ' (GitHub 예약은 오후 3시 정식 알림이 안 갔을 때만 대신 보내요)'}`);
   process.exit(0);
 }
 

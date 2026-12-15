@@ -399,7 +399,37 @@ window.addEventListener('vega:render', () => setTimeout(vxMaybeOnboard, 400));
 const VAPID_KEY = 'BB0rAc_8Ta_GGuBma3T9JmxeeA1pR1-A7ZNAf-HDhmPRo6Ip7M0RQdz6dqsOuRjGxlO9n1f4TxNRW0e5IBGUgxc';
 const FB_VER = '10.9.0';
 let vxPushBusy = false;
-const vxPushOn = () => { try { return localStorage.getItem('vxPush') === '1'; } catch (e) { return false; } };
+let vxPushChecked = '';   /* 이번에 알림 주소를 새로 등록한 회원 이름 */
+/* [수정] 오래 안 쓰면 '투표 알림'이 꺼져 보이던 문제: 켜짐 표시를 localStorage 한 곳에만 저장했는데,
+   휴대폰이 저장값을 지우면 꺼진 걸로 보이고, 앱을 열 때 알림 주소를 새로 등록하는 것도 멈췄어요.
+   이제 로그인처럼 세 곳(localStorage · 쿠키 · IndexedDB)에 같이 저장하고, 하나라도 남아 있으면 되살려요. */
+const VX_PUSH_PATH = location.pathname.replace(/[^/]*$/, '') || '/';
+const vxPushIdb = (mode, fn) => new Promise((res) => {
+  setTimeout(() => res(null), 1500);
+  try {
+    const rq = indexedDB.open('vega-login', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => res(null);
+    rq.onsuccess = () => {
+      try { const t = rq.result.transaction('kv', mode); const r = fn(t.objectStore('kv')); t.oncomplete = () => { res(r ? r.result : null); rq.result.close(); }; t.onerror = t.onabort = () => res(null); }
+      catch (e) { res(null); }
+    };
+  } catch (e) { res(null); }
+});
+const vxPushCookie = () => { try { return /(?:^|;\s*)vxPush=1(?:;|$)/.test(document.cookie); } catch (e) { return false; } };
+function vxPushMark(on) {
+  try { if (on) localStorage.setItem('vxPush', '1'); else { localStorage.removeItem('vxPush'); } } catch (e) {}
+  try { document.cookie = on ? `vxPush=1; max-age=${400 * 86400}; path=${VX_PUSH_PATH}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}` : `vxPush=; max-age=0; path=${VX_PUSH_PATH}`; } catch (e) {}
+  vxPushIdb('readwrite', (st) => on ? st.put('1', 'vxPush') : st.delete('vxPush'));
+}
+const vxPushOn = () => { try { if (localStorage.getItem('vxPush') === '1') return true; } catch (e) {} if (vxPushCookie()) { vxPushMark(true); return true; } return false; };
+/* localStorage·쿠키가 다 지워졌으면 IndexedDB를 보고 되살린 뒤, 알림 주소를 다시 등록 */
+if (!vxPushOn()) vxPushIdb('readonly', (st) => st.get('vxPush')).then((v) => {
+  if (v !== '1' || vxPushOn()) return;
+  vxPushMark(true); vxPushChecked = '';
+  window.dispatchEvent(new Event('vega:render'));
+  const V = window.__vega; if (V && V.refresh) V.refresh();
+});
 function vxPushState() {
   if (!VAPID_KEY) return { ok: false, why: '임원진이 알림 설정을 마치면 켤 수 있어요.' };
   if (!('serviceWorker' in navigator) || !('Notification' in window)) return { ok: false, why: '이 브라우저는 알림을 받을 수 없어요.' };
@@ -436,7 +466,8 @@ async function vxPushSave(silent) {
     standalone: vxStandalone(), ios: vxIsIOS(),
     updatedAt: V.getTodayString()
   });
-  try { localStorage.setItem('vxPush', '1'); localStorage.setItem('vxPushToken', token); } catch (e) {}
+  vxPushMark(true);
+  try { localStorage.setItem('vxPushToken', token); } catch (e) {}
   if (!silent && V.showToast) V.showToast('투표 알림을 켰어요');
 }
 window.vxPushToggle = async (want) => {
@@ -446,10 +477,10 @@ window.vxPushToggle = async (want) => {
   try {
     if (want) {
       const p = await Notification.requestPermission();
-      if (p !== 'granted') { try { localStorage.removeItem('vxPush'); } catch (e) {} if (V && V.showToast) V.showToast('알림을 허용해야 받을 수 있어요'); }
+      if (p !== 'granted') { vxPushMark(false); if (V && V.showToast) V.showToast('알림을 허용해야 받을 수 있어요'); }
       else await vxPushSave(false);
     } else {
-      try { localStorage.removeItem('vxPush'); } catch (e) {}
+      vxPushMark(false);
       const old = (() => { try { return localStorage.getItem('vxPushToken'); } catch (e) { return null; } })();
       try { const { messaging, msgM, fsM } = await vxPushLibs(); await msgM.deleteToken(messaging).catch(() => {}); if (old) await fsM.deleteDoc(fsM.doc(V.db, 'pushTokens', old)); } catch (e) {}
       try { localStorage.removeItem('vxPushToken'); } catch (e) {}
@@ -457,7 +488,7 @@ window.vxPushToggle = async (want) => {
     }
   } catch (e) {
     console.error(e);
-    try { localStorage.removeItem('vxPush'); } catch (er) {}
+    vxPushMark(false);
     alert(e && e.message === 'UNSUPPORTED' ? '이 브라우저에서는 알림을 받을 수 없어요.' : '알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
   } finally {
     vxPushBusy = false;
@@ -465,7 +496,6 @@ window.vxPushToggle = async (want) => {
   }
 };
 /* 앱을 열 때마다 알림 주소를 새로 확인해 저장 (주소가 바뀌거나 다른 회원으로 로그인한 경우 대비) */
-let vxPushChecked = '';
 window.addEventListener('vega:render', () => {
   const V = window.__vega, u = V && V.user();
   if (!u || !vxPushOn() || !VAPID_KEY || !('Notification' in window) || Notification.permission !== 'granted') return;
